@@ -190,8 +190,11 @@ export async function classifyEmail({ subject, body }) {
 export async function summarizeEmail({ subject, body }) {
   const prompt = [
     'You are InboxPilot, an email summarization assistant.',
-    'Extract a concise summary, key points, dates/deadlines, and required actions from the email.',
-    'If there are no dates/deadlines or required actions, return an empty array for those fields.',
+    'Extract a concise summary, key points, explicit dates/deadlines, structured follow-ups, and required actions from the email.',
+    'STRICT RULE FOR DATES AND FOLLOW-UPS:',
+    '- Only extract dates explicitly mentioned in the email content as a deadline, interview, meeting, appointment, or scheduled event.',
+    '- NEVER use the email received/sent header timestamp as a deadline, and NEVER invent or guess dates.',
+    '- If no explicit date is mentioned in the email content, return empty arrays for datesAndDeadlines and followups.',
     '',
     `Subject: ${subject}`,
     `Body:\n${body}`,
@@ -212,7 +215,34 @@ export async function summarizeEmail({ subject, body }) {
       datesAndDeadlines: {
         type: 'ARRAY',
         items: { type: 'STRING' },
-        description: 'Mentioned dates, meeting times, or deadlines.',
+        description: 'Explicitly mentioned dates, meeting times, or deadlines from the email body/subject.',
+      },
+      followups: {
+        type: 'ARRAY',
+        description: 'Structured follow-ups ONLY for explicitly mentioned dates in the email content.',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            date: {
+              type: 'STRING',
+              description: 'Exact date/time string explicitly stated in the email.',
+            },
+            dateType: {
+              type: 'STRING',
+              enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
+              description: 'Category of the extracted date.',
+            },
+            action: {
+              type: 'STRING',
+              description: 'Specific follow-up action tied to this date.',
+            },
+            sourceContext: {
+              type: 'STRING',
+              description: 'Short verbatim quote or context from the email mentioning this date.',
+            },
+          },
+          required: ['date', 'dateType', 'action', 'sourceContext'],
+        },
       },
       requiredActions: {
         type: 'ARRAY',
@@ -220,7 +250,7 @@ export async function summarizeEmail({ subject, body }) {
         description: 'Concrete next steps or actions requested from the recipient.',
       },
     },
-    required: ['summary', 'importantPoints', 'datesAndDeadlines', 'requiredActions'],
+    required: ['summary', 'importantPoints', 'datesAndDeadlines', 'followups', 'requiredActions'],
   };
 
   return generateStructuredJson(prompt, schema);
@@ -257,6 +287,112 @@ export async function generateReply({ subject, body, tone = 'Professional' }) {
       },
     },
     required: ['subject', 'tone', 'draft'],
+  };
+
+  return generateStructuredJson(prompt, schema);
+}
+
+const UNDERSTANDING_INTENTS = [
+  'Job opportunity',
+  'Interview invitation',
+  'Registration/application',
+  'Meeting invitation',
+  'Deadline notification',
+  'Payment notification',
+  'Document request',
+  'Personal communication',
+  'Promotional email',
+  'Newsletter',
+  'General information',
+  'Other',
+];
+
+const UNDERSTANDING_DECISION_TYPES = [
+  'reply_required',
+  'deadline_tracking',
+  'event_tracking',
+  'registration_or_application',
+  'document_or_information_request',
+  'information_review',
+  'no_action_required',
+];
+
+/**
+ * Perform full AI email understanding and structured decision proposal.
+ * Never invents dates or commitments not explicitly stated in the email.
+ */
+export async function understandAndDecideEmail({ subject, from = '', body }) {
+  const prompt = [
+    'You are InboxPilot, an autonomous AI email management agent.',
+    'Analyze the email and extract structured understanding and a recommended decision.',
+    'STRICT RULES:',
+    '- Never invent dates, deadlines, or facts not explicitly stated in the email.',
+    '- Never use the email received/sent header timestamp as a deadline.',
+    '- Only set requiresReply=true if the sender explicitly expects or asks for a response.',
+    '- Promotional emails, newsletters, and automated notifications with no action required should be no_action_required.',
+    '- Provide a realistic confidence score between 0.0 and 1.0.',
+    '',
+    `Allowed intents: ${UNDERSTANDING_INTENTS.join(', ')}.`,
+    `Allowed decisionTypes: ${UNDERSTANDING_DECISION_TYPES.join(', ')}.`,
+    `Allowed categories: ${ALLOWED_CATEGORIES.join(', ')}.`,
+    `Allowed priorities: ${ALLOWED_PRIORITIES.join(', ')}.`,
+    '',
+    `From: ${from}`,
+    `Subject: ${subject}`,
+    `Body:\n${body}`,
+  ].join('\n');
+
+  const schema = {
+    type: 'OBJECT',
+    properties: {
+      intent: { type: 'STRING', enum: UNDERSTANDING_INTENTS },
+      purpose: { type: 'STRING', description: 'Main subject and purpose of the email.' },
+      senderRequest: { type: 'STRING', description: 'What the sender is requesting, if anything.' },
+      importantInformation: { type: 'ARRAY', items: { type: 'STRING' } },
+      detectedDates: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            date: { type: 'STRING' },
+            dateType: {
+              type: 'STRING',
+              enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
+            },
+            action: { type: 'STRING' },
+            sourceContext: { type: 'STRING' },
+          },
+          required: ['date', 'dateType', 'action', 'sourceContext'],
+        },
+      },
+      requiredActions: { type: 'ARRAY', items: { type: 'STRING' } },
+      requiresReply: { type: 'BOOLEAN' },
+      needsAttention: { type: 'BOOLEAN' },
+      category: { type: 'STRING', enum: ALLOWED_CATEGORIES },
+      priority: { type: 'STRING', enum: ALLOWED_PRIORITIES },
+      sentiment: { type: 'STRING' },
+      decisionType: { type: 'STRING', enum: UNDERSTANDING_DECISION_TYPES },
+      recommendedAction: { type: 'STRING' },
+      reason: { type: 'STRING' },
+      confidence: { type: 'NUMBER' },
+    },
+    required: [
+      'intent',
+      'purpose',
+      'senderRequest',
+      'importantInformation',
+      'detectedDates',
+      'requiredActions',
+      'requiresReply',
+      'needsAttention',
+      'category',
+      'priority',
+      'sentiment',
+      'decisionType',
+      'recommendedAction',
+      'reason',
+      'confidence',
+    ],
   };
 
   return generateStructuredJson(prompt, schema);

@@ -19,10 +19,6 @@ const env = {
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || '',
   tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY || '',
-  redisHost: process.env.REDIS_HOST || '127.0.0.1',
-  redisPort: Number(process.env.REDIS_PORT) || 6379,
-  redisPassword: process.env.REDIS_PASSWORD || '',
-  workerConcurrency: Math.max(Number(process.env.WORKER_CONCURRENCY) || 5, 1),
 };
 
 export default env;

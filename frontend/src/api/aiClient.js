@@ -104,6 +104,77 @@ export function draftGmailReplyApi(id, tone = 'Professional') {
   });
 }
 
+export function fetchAgentOverview() {
+  return requestJson('/gmail/overview');
+}
+
+export function fetchReplyDrafts() {
+  return requestJson('/gmail/drafts');
+}
+
+export function updateReplyDraftApi(draftId, payload) {
+  return requestJson(`/gmail/drafts/${encodeURIComponent(draftId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchFollowups() {
+  return requestJson('/gmail/followups');
+}
+
+export function fetchActionCenter() {
+  return requestJson('/gmail/action-center');
+}
+
+export function reprocessPendingEmailsApi(limit = 25) {
+  return requestJson('/gmail/reprocess-pending', {
+    method: 'POST',
+    body: JSON.stringify({ limit }),
+  });
+}
+
+export function decideGmailMessageApi(id) {
+  return requestJson(`/gmail/messages/${encodeURIComponent(id)}/decide`, {
+    method: 'POST',
+  });
+}
+
+export function executeGmailMessageApi(id, actionType = null) {
+  return requestJson(`/gmail/messages/${encodeURIComponent(id)}/execute`, {
+    method: 'POST',
+    body: JSON.stringify(actionType ? { actionType } : {}),
+  });
+}
+
+export function fetchDecisions() {
+  return requestJson('/gmail/decisions');
+}
+
+export function fetchAgentActions() {
+  return requestJson('/gmail/actions');
+}
+
+export function approveAgentActionApi(actionId) {
+  return requestJson(`/gmail/actions/${encodeURIComponent(actionId)}/approve`, {
+    method: 'PATCH',
+  });
+}
+
+export function rejectAgentActionApi(actionId) {
+  return requestJson(`/gmail/actions/${encodeURIComponent(actionId)}/reject`, {
+    method: 'PATCH',
+  });
+}
+
+export function fetchAgentMemory() {
+  return requestJson('/gmail/agent-memory');
+}
+
+export function fetchAgentActivity(limit = 40) {
+  return requestJson(`/gmail/activity?limit=${encodeURIComponent(limit)}`);
+}
+
 export function classifyEmailApi({ subject, body }) {
   return requestJson('/ai/classify', {
     method: 'POST',

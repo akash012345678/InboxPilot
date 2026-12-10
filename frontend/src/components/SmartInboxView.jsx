@@ -48,6 +48,7 @@ export default function SmartInboxView({
   oauthNotice,
   onClearOauthNotice,
   onRefreshStatus,
+  initialSelectedEmailId = null,
 }) {
   const [messages, setMessages] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
@@ -107,6 +108,12 @@ export default function SmartInboxView({
       setSelectedDetail(null);
     }
   }, [isConnected, category, priority, unreadOnly]);
+
+  useEffect(() => {
+    if (isConnected && initialSelectedEmailId) {
+      handleSelectEmail(initialSelectedEmailId);
+    }
+  }, [isConnected, initialSelectedEmailId]);
 
   async function handleSelectEmail(id) {
     setSelectedId(id);
@@ -589,24 +596,53 @@ export default function SmartInboxView({
                   </div>
 
                   {selectedDetail.summary && (
-                    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
-                        Saved AI Summary
+                        Agent Analysis &amp; Extracted Information
                       </h4>
-                      <p className="mt-2 text-sm text-slate-200">
+                      <p className="text-sm text-slate-200">
                         {selectedDetail.summary.summary}
                       </p>
                       {selectedDetail.summary.importantPoints?.length > 0 && (
-                        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-300">
-                          {selectedDetail.summary.importantPoints.map((pt, idx) => (
-                            <li key={idx}>{pt}</li>
-                          ))}
-                        </ul>
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Important Information
+                          </p>
+                          <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-300">
+                            {selectedDetail.summary.importantPoints.map((pt, idx) => (
+                              <li key={idx}>{pt}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {selectedDetail.summary.datesAndDeadlines?.length > 0 && (
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Detected Dates &amp; Deadlines
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {selectedDetail.summary.datesAndDeadlines.map((dt, idx) => (
+                              <span
+                                key={idx}
+                                className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] text-amber-200"
+                              >
+                                {dt}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       )}
                       {selectedDetail.summary.requiredActions?.length > 0 && (
-                        <p className="mt-2 text-xs text-amber-300">
-                          Actions: {selectedDetail.summary.requiredActions.join(' · ')}
-                        </p>
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Required Actions
+                          </p>
+                          <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-amber-300">
+                            {selectedDetail.summary.requiredActions.map((act, idx) => (
+                              <li key={idx}>{act}</li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
                     </div>
                   )}

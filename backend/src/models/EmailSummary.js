@@ -1,5 +1,31 @@
 import mongoose from 'mongoose';
 
+const extractedFollowupSchema = new mongoose.Schema(
+  {
+    date: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    dateType: {
+      type: String,
+      enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
+      default: 'event',
+    },
+    action: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    sourceContext: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+  },
+  { _id: false }
+);
+
 const emailSummarySchema = new mongoose.Schema(
   {
     emailId: {
@@ -21,13 +47,17 @@ const emailSummarySchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    followups: {
+      type: [extractedFollowupSchema],
+      default: [],
+    },
     requiredActions: {
       type: [String],
       default: [],
     },
     model: {
       type: String,
-      default: 'gemini-2.5-flash',
+      default: 'gemini-3.5-flash-lite',
       trim: true,
     },
   },

@@ -6,9 +6,21 @@ import {
   ReplyDraft,
   AutomationLog,
   ConnectedAccount,
+  EmailDecision,
+  AgentAction,
+  AgentMemory,
 } from '../models/index.js';
 
-const MODELS = [Email, EmailSummary, ReplyDraft, AutomationLog, ConnectedAccount];
+const MODELS = [
+  Email,
+  EmailSummary,
+  ReplyDraft,
+  AutomationLog,
+  ConnectedAccount,
+  EmailDecision,
+  AgentAction,
+  AgentMemory,
+];
 
 /**
  * Explicitly ensure all InboxPilot collections and schema indexes exist.

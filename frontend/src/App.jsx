@@ -2,19 +2,32 @@ import { useCallback, useEffect, useState } from 'react';
 import Sidebar, { NAV_ITEMS } from './components/Sidebar';
 import Header from './components/Header';
 import DashboardView from './components/DashboardView';
-import { fetchAuthStatus, fetchHealth } from './api/aiClient';
+import {
+  fetchAgentOverview,
+  fetchAuthStatus,
+  fetchHealth,
+  syncGmailApi,
+} from './api/aiClient';
 
 /**
- * Root application shell managing navigation state, Gmail OAuth status, and backend health.
+ * Root application shell for the InboxPilot autonomous AI email management agent.
  */
 export default function App() {
   const [activeSection, setActiveSection] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [selectedEmailId, setSelectedEmailId] = useState(null);
+
   const [healthStatus, setHealthStatus] = useState('checking');
   const [healthData, setHealthData] = useState(null);
   const [healthError, setHealthError] = useState(null);
   const [authStatus, setAuthStatus] = useState({ connected: false, account: null });
+
+  const [overviewData, setOverviewData] = useState(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
+
   const [oauthNotice, setOauthNotice] = useState(null);
+  const [syncing, setSyncing] = useState(false);
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
 
@@ -25,6 +38,23 @@ export default function App() {
       setHealthData(health);
       setHealthStatus('online');
       setAuthStatus(auth);
+
+      if (auth?.connected) {
+        setOverviewLoading(true);
+        setOverviewError('');
+        try {
+          const overview = await fetchAgentOverview();
+          setOverviewData(overview);
+        } catch (ovErr) {
+          setOverviewError(
+            ovErr instanceof Error ? ovErr.message : 'Failed to load agent overview metrics'
+          );
+        } finally {
+          setOverviewLoading(false);
+        }
+      } else {
+        setOverviewData(null);
+      }
     } catch (err) {
       setHealthData(null);
       setHealthStatus('offline');
@@ -43,33 +73,55 @@ export default function App() {
           ? `Connected Gmail account: ${email}`
           : 'Gmail account connected successfully.',
       });
-      setActiveSection('smart-inbox');
+      setActiveSection('my-inbox');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (gmailState === 'error') {
       setOauthNotice({
         type: 'error',
         message: params.get('message') || 'Google OAuth authorization failed.',
       });
-      setActiveSection('smart-inbox');
+      setActiveSection('my-inbox');
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
   useEffect(() => {
-    if (activeSection === 'overview' || activeSection === 'smart-inbox' || healthData === null) {
-      refreshStatus();
-    }
+    refreshStatus();
   }, [activeSection, refreshStatus]);
 
+  async function handleGlobalSync() {
+    setSyncing(true);
+    setOverviewError('');
+    try {
+      await syncGmailApi({ maxResults: 15 });
+      await refreshStatus();
+    } catch (err) {
+      setOverviewError(err instanceof Error ? err.message : 'Gmail synchronization failed');
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function handleOpenEmail(emailId) {
+    setSelectedEmailId(emailId);
+    setActiveSection('my-inbox');
+  }
+
   const activeNav = NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
+  const badges = {
+    'action-center': overviewData?.metrics?.attentionRequiredCount || 0,
+    approvals: overviewData?.metrics?.draftsAwaitingApprovalCount || 0,
+    'follow-ups': overviewData?.metrics?.upcomingFollowupsCount || 0,
+  };
 
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-100">
+    <div className="flex min-h-screen bg-[#050814] text-slate-100">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        badges={badges}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -77,6 +129,9 @@ export default function App() {
           title={activeNav.label}
           onOpenSidebar={() => setSidebarOpen(true)}
           healthStatus={healthStatus}
+          gmailEmail={authStatus?.account?.emailAddress || healthData?.gmailEmail}
+          onSync={authStatus?.connected ? handleGlobalSync : null}
+          syncing={syncing}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
@@ -84,13 +139,20 @@ export default function App() {
             <DashboardView
               activeSection={activeSection}
               onSelectSection={setActiveSection}
+              onOpenEmail={handleOpenEmail}
+              selectedEmailId={selectedEmailId}
               healthData={healthData}
               healthStatus={healthStatus}
               healthError={healthError}
               authStatus={authStatus}
+              overviewData={overviewData}
+              overviewLoading={overviewLoading}
+              overviewError={overviewError}
               oauthNotice={oauthNotice}
               onClearOauthNotice={() => setOauthNotice(null)}
               onRefreshStatus={refreshStatus}
+              onSync={handleGlobalSync}
+              syncing={syncing}
               emailSubject={emailSubject}
               emailBody={emailBody}
               onSubjectChange={setEmailSubject}
