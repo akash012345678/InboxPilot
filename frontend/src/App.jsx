@@ -1,46 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Sidebar, { NAV_ITEMS } from './components/Sidebar';
 import Header from './components/Header';
 import DashboardView from './components/DashboardView';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+import { fetchAuthStatus, fetchHealth } from './api/aiClient';
 
 /**
- * Root application shell managing navigation state and backend health polling.
+ * Root application shell managing navigation state, Gmail OAuth status, and backend health.
  */
 export default function App() {
   const [activeSection, setActiveSection] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [healthStatus, setHealthStatus] = useState('checking');
   const [healthData, setHealthData] = useState(null);
+  const [healthError, setHealthError] = useState(null);
+  const [authStatus, setAuthStatus] = useState({ connected: false, account: null });
+  const [oauthNotice, setOauthNotice] = useState(null);
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+
+  const refreshStatus = useCallback(async () => {
+    setHealthError(null);
+    try {
+      const [health, auth] = await Promise.all([fetchHealth(), fetchAuthStatus()]);
+      setHealthData(health);
+      setHealthStatus('online');
+      setAuthStatus(auth);
+    } catch (err) {
+      setHealthData(null);
+      setHealthStatus('offline');
+      setHealthError(err instanceof Error ? err.message : 'Unable to reach backend API');
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function checkHealth() {
-      try {
-        const response = await fetch(`${API_BASE_URL}/health`);
-        if (!response.ok) {
-          throw new Error('Health check failed');
-        }
-        const data = await response.json();
-        if (!cancelled) {
-          setHealthData(data);
-          setHealthStatus('online');
-        }
-      } catch {
-        if (!cancelled) {
-          setHealthData(null);
-          setHealthStatus('offline');
-        }
-      }
+    const params = new URLSearchParams(window.location.search);
+    const gmailState = params.get('gmail');
+    if (gmailState === 'connected') {
+      const email = params.get('email') || '';
+      setOauthNotice({
+        type: 'success',
+        message: email
+          ? `Connected Gmail account: ${email}`
+          : 'Gmail account connected successfully.',
+      });
+      setActiveSection('smart-inbox');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (gmailState === 'error') {
+      setOauthNotice({
+        type: 'error',
+        message: params.get('message') || 'Google OAuth authorization failed.',
+      });
+      setActiveSection('smart-inbox');
+      window.history.replaceState({}, '', window.location.pathname);
     }
-
-    checkHealth();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    if (activeSection === 'overview' || activeSection === 'smart-inbox' || healthData === null) {
+      refreshStatus();
+    }
+  }, [activeSection, refreshStatus]);
 
   const activeNav = NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
 
@@ -64,8 +83,18 @@ export default function App() {
           <div className="mx-auto max-w-7xl">
             <DashboardView
               activeSection={activeSection}
+              onSelectSection={setActiveSection}
               healthData={healthData}
               healthStatus={healthStatus}
+              healthError={healthError}
+              authStatus={authStatus}
+              oauthNotice={oauthNotice}
+              onClearOauthNotice={() => setOauthNotice(null)}
+              onRefreshStatus={refreshStatus}
+              emailSubject={emailSubject}
+              emailBody={emailBody}
+              onSubjectChange={setEmailSubject}
+              onBodyChange={setEmailBody}
             />
           </div>
         </main>

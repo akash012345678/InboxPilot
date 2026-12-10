@@ -6,11 +6,18 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "worker": "node src/workers/index.js",
+    "worker:dev": "node --watch src/workers/index.js"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
+    "bullmq": "^6.7.13",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "googleapis": "^191.0.0",
+    "ioredis": "^6.1.1",
+    "mongoose": "^9.13.4"
   }
 }
