@@ -9,6 +9,11 @@ const connectedAccountSchema = new mongoose.Schema(
       lowercase: true,
       index: true,
     },
+    displayName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     provider: {
       type: String,
       enum: ['google'],
@@ -34,6 +39,10 @@ const connectedAccountSchema = new mongoose.Schema(
     lastSyncedAt: {
       type: Date,
       default: null,
+    },
+    grantedScopes: {
+      type: [String],
+      default: [],
     },
     status: {
       type: String,

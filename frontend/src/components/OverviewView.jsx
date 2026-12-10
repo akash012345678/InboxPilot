@@ -30,6 +30,8 @@ function formatActionLabel(action = '') {
     reply_draft_generate: 'Reply Draft Generated',
     reply_draft_approved: 'Draft Approved',
     reply_draft_rejected: 'Draft Rejected',
+    reply_sent: 'Reply Sent',
+    reply_send_failed: 'Reply Send Failed',
     decision_generated: 'Decision Generated',
     action_proposed: 'Action Proposed',
     action_approved: 'Action Approved',

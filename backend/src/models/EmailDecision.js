@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 export const SUPPORTED_INTENTS = [
+  'interview_schedule',
   'Job opportunity',
   'Interview invitation',
   'Registration/application',
@@ -41,11 +42,18 @@ export const DECISION_STATUSES = [
 const detectedDateSchema = new mongoose.Schema(
   {
     date: { type: String, required: true, trim: true },
+    time: { type: String, default: '', trim: true },
     dateType: {
       type: String,
       enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
       default: 'event',
     },
+    eventType: {
+      type: String,
+      enum: ['interview', 'meeting', 'examination', 'appointment', 'deadline', 'event'],
+      default: 'event',
+    },
+    eventTitle: { type: String, default: '', trim: true },
     action: { type: String, required: true, trim: true },
     sourceContext: { type: String, default: '', trim: true },
   },

@@ -106,14 +106,19 @@ export default function FollowupsView({ isConnected, onOpenEmail }) {
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                            DATE_TYPE_STYLES[item.dateType] || DATE_TYPE_STYLES.event
+                            DATE_TYPE_STYLES[item.eventType || item.dateType] ||
+                            DATE_TYPE_STYLES.event
                           }`}
                         >
                           <Clock className="h-3 w-3" />
                           {item.date}
+                          {item.time ? ` · ${item.time}` : ''}
                         </span>
                         <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] uppercase tracking-wider text-slate-300">
-                          {item.dateType}
+                          {item.eventType || item.dateType}
+                        </span>
+                        <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                          {item.trackingStatus || 'Upcoming'}
                         </span>
                       </div>
                       <button
@@ -125,7 +130,12 @@ export default function FollowupsView({ isConnected, onOpenEmail }) {
                       </button>
                     </div>
 
-                    <p className="mt-2.5 text-sm font-medium text-white">{item.action}</p>
+                    <p className="mt-2.5 text-sm font-semibold text-white">
+                      {item.eventTitle || item.action}
+                    </p>
+                    {item.eventTitle && item.action && item.eventTitle !== item.action && (
+                      <p className="mt-0.5 text-xs text-indigo-300">{item.action}</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-400">
                       From: {item.emailSubject} ({item.emailFrom})
                     </p>

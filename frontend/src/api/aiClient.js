@@ -119,6 +119,13 @@ export function updateReplyDraftApi(draftId, payload) {
   });
 }
 
+export function sendReplyDraftApi(draftId, { approveIfPending = false, confirmSend = true } = {}) {
+  return requestJson(`/gmail/drafts/${encodeURIComponent(draftId)}/send`, {
+    method: 'POST',
+    body: JSON.stringify({ approveIfPending, confirmSend }),
+  });
+}
+
 export function fetchFollowups() {
   return requestJson('/gmail/followups');
 }

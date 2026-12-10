@@ -17,6 +17,11 @@ const emailSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    replyTo: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     to: {
       type: [String],
       default: [],

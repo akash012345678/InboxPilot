@@ -30,7 +30,39 @@ const replyDraftSchema = new mongoose.Schema(
     },
     model: {
       type: String,
-      default: 'gemini-2.5-flash',
+      default: 'gemini-3.5-flash-lite',
+      trim: true,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    sentAt: {
+      type: Date,
+      default: null,
+    },
+    sentMessageId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    sentThreadId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    sentTo: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    sendInProgress: {
+      type: Boolean,
+      default: false,
+    },
+    sendError: {
+      type: String,
+      default: '',
       trim: true,
     },
   },

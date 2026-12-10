@@ -10,6 +10,7 @@ import {
   getOverview,
   getDrafts,
   patchDraft,
+  postSendDraft,
   getFollowups,
   getActionCenter,
   getActivity,
@@ -30,6 +31,7 @@ router.use(requireGmailAuth);
 router.get('/overview', getOverview);
 router.get('/drafts', getDrafts);
 router.patch('/drafts/:draftId', patchDraft);
+router.post('/drafts/:draftId/send', postSendDraft);
 router.get('/followups', getFollowups);
 router.get('/action-center', getActionCenter);
 router.get('/activity', getActivity);

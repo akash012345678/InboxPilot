@@ -187,13 +187,22 @@ export async function classifyEmail({ subject, body }) {
 /**
  * Summarize an email into a short digest, key points, dates/deadlines, and required actions.
  */
-export async function summarizeEmail({ subject, body }) {
+export async function summarizeEmail({
+  subject,
+  body,
+  receivedAt = new Date(),
+  timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+}) {
+  const refDate = receivedAt ? new Date(receivedAt) : new Date();
+  const refIso = Number.isNaN(refDate.getTime()) ? new Date().toISOString() : refDate.toISOString();
+
   const prompt = [
     'You are InboxPilot, an email summarization assistant.',
-    'Extract a concise summary, key points, explicit dates/deadlines, structured follow-ups, and required actions from the email.',
+    'Extract a concise summary, key points, explicit dates/deadlines/events, structured follow-ups, and required actions from the email.',
     'STRICT RULE FOR DATES AND FOLLOW-UPS:',
-    '- Only extract dates explicitly mentioned in the email content as a deadline, interview, meeting, appointment, or scheduled event.',
-    '- NEVER use the email received/sent header timestamp as a deadline, and NEVER invent or guess dates.',
+    '- Extract interviews, meetings, exams, appointments, and deadlines even if no reply is required.',
+    `- Reference timestamp for relative dates ("tomorrow", "next Friday"): ${refIso} (timezone: ${timezone}). Resolve relative dates to YYYY-MM-DD.`,
+    '- NEVER use the email received/sent header timestamp itself as a deadline, and NEVER invent or guess dates.',
     '- If no explicit date is mentioned in the email content, return empty arrays for datesAndDeadlines and followups.',
     '',
     `Subject: ${subject}`,
@@ -219,18 +228,30 @@ export async function summarizeEmail({ subject, body }) {
       },
       followups: {
         type: 'ARRAY',
-        description: 'Structured follow-ups ONLY for explicitly mentioned dates in the email content.',
+        description: 'Structured follow-ups ONLY for explicitly mentioned dates/events in the email content.',
         items: {
           type: 'OBJECT',
           properties: {
             date: {
               type: 'STRING',
-              description: 'Exact date/time string explicitly stated in the email.',
+              description: 'Resolved YYYY-MM-DD date explicitly stated or resolved from relative phrase.',
+            },
+            time: {
+              type: 'STRING',
+              description: 'Explicit time if mentioned (e.g., "10:00 AM"), otherwise empty string.',
             },
             dateType: {
               type: 'STRING',
               enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
               description: 'Category of the extracted date.',
+            },
+            eventType: {
+              type: 'STRING',
+              enum: ['interview', 'meeting', 'examination', 'appointment', 'deadline', 'event'],
+            },
+            eventTitle: {
+              type: 'STRING',
+              description: 'Clear human-readable title of the event or deadline.',
             },
             action: {
               type: 'STRING',
@@ -241,7 +262,7 @@ export async function summarizeEmail({ subject, body }) {
               description: 'Short verbatim quote or context from the email mentioning this date.',
             },
           },
-          required: ['date', 'dateType', 'action', 'sourceContext'],
+          required: ['date', 'time', 'dateType', 'eventType', 'eventTitle', 'action', 'sourceContext'],
         },
       },
       requiredActions: {
@@ -256,18 +277,46 @@ export async function summarizeEmail({ subject, body }) {
   return generateStructuredJson(prompt, schema);
 }
 
+function sanitizeReplyPlaceholders(draftText = '', senderName = '') {
+  const cleanName = String(senderName || '').trim();
+  const placeholderRegex = /\[(?:Your Name|Sender Name|Your Full Name|Your Signature|Name)\]/gi;
+  let cleaned = String(draftText || '').replace(placeholderRegex, cleanName);
+  cleaned = cleaned.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return cleaned;
+}
+
 /**
  * Generate a contextual draft reply in the requested tone without sending anything.
  */
-export async function generateReply({ subject, body, tone = 'Professional' }) {
+export async function generateReply({
+  subject,
+  body,
+  tone = 'Professional',
+  senderName = '',
+  recipient = '',
+}) {
+  const cleanSenderName = String(senderName || '').trim();
+  const cleanRecipient = String(recipient || '').trim();
+
+  const signatureInstruction = cleanSenderName
+    ? `Sign the email using the connected account owner's exact display name: "${cleanSenderName}" (e.g., "Best regards,\\n${cleanSenderName}").`
+    : 'The sender display name is unavailable. End with a polite closing (e.g., "Best regards,") and leave the name line blank. NEVER invent or guess a sender name.';
+
   const prompt = [
     'You are InboxPilot, an email drafting assistant.',
     `Write a contextual email reply draft in a ${tone} tone.`,
-    'Do not include placeholder brackets unless essential information is missing from the email.',
+    cleanRecipient ? `Replying to (Recipient): ${cleanRecipient}` : '',
+    cleanSenderName ? `Sender Name (You): ${cleanSenderName}` : '',
+    'STRICT RULES:',
+    '- NEVER confuse the recipient name with the sender name.',
+    '- NEVER use placeholder brackets such as [Your Name], [Sender Name], or [Your Full Name].',
+    `- ${signatureInstruction}`,
     '',
     `Original Subject: ${subject}`,
     `Original Body:\n${body}`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const schema = {
     type: 'OBJECT',
@@ -289,10 +338,15 @@ export async function generateReply({ subject, body, tone = 'Professional' }) {
     required: ['subject', 'tone', 'draft'],
   };
 
-  return generateStructuredJson(prompt, schema);
+  const result = await generateStructuredJson(prompt, schema);
+  return {
+    ...result,
+    draft: sanitizeReplyPlaceholders(result?.draft, cleanSenderName),
+  };
 }
 
 const UNDERSTANDING_INTENTS = [
+  'interview_schedule',
   'Job opportunity',
   'Interview invitation',
   'Registration/application',
@@ -319,18 +373,30 @@ const UNDERSTANDING_DECISION_TYPES = [
 
 /**
  * Perform full AI email understanding and structured decision proposal.
- * Never invents dates or commitments not explicitly stated in the email.
+ * Resolves relative dates using the provided reference timestamp, never invents dates,
+ * and distinguishes "no reply required" from "no action required".
  */
-export async function understandAndDecideEmail({ subject, from = '', body }) {
+export async function understandAndDecideEmail({
+  subject,
+  from = '',
+  body,
+  receivedAt = new Date(),
+  timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+}) {
+  const refDate = receivedAt ? new Date(receivedAt) : new Date();
+  const refIso = Number.isNaN(refDate.getTime()) ? new Date().toISOString() : refDate.toISOString();
+
   const prompt = [
     'You are InboxPilot, an autonomous AI email management agent.',
-    'Analyze the email and extract structured understanding and a recommended decision.',
-    'STRICT RULES:',
-    '- Never invent dates, deadlines, or facts not explicitly stated in the email.',
-    '- Never use the email received/sent header timestamp as a deadline.',
-    '- Only set requiresReply=true if the sender explicitly expects or asks for a response.',
-    '- Promotional emails, newsletters, and automated notifications with no action required should be no_action_required.',
-    '- Provide a realistic confidence score between 0.0 and 1.0.',
+    'Analyze the email and classify it into one of: (A) Reply-required tasks, (B) Upcoming scheduled events, (C) Deadlines, (D) General information, or (E) No-action emails.',
+    '',
+    'CRITICAL RULES:',
+    '1. "No reply required" or "no confirmation needed" does NOT mean "No action required." If an email schedules an interview, meeting, examination, or appointment, you MUST extract it in detectedDates and use decisionType="event_tracking" (or "reply_required" if a reply is also needed).',
+    '2. For scheduled interviews, meetings, or exams, set priority="High" and category="Job" (if job/interview related).',
+    `3. Reference timestamp for relative dates ("tomorrow", "next Friday", "in two days"): ${refIso} (timezone: ${timezone}). Resolve relative dates to YYYY-MM-DD using this reference timestamp.`,
+    '4. NEVER treat the email receivedAt header timestamp itself as an event date.',
+    '5. NEVER invent dates. If a date is vague/ambiguous (e.g. "sometime next month", "soon") or absent, return detectedDates: [] and set confidence < 0.65 if ambiguous.',
+    '6. For interview schedules, prefer intent="interview_schedule".',
     '',
     `Allowed intents: ${UNDERSTANDING_INTENTS.join(', ')}.`,
     `Allowed decisionTypes: ${UNDERSTANDING_DECISION_TYPES.join(', ')}.`,
@@ -354,15 +420,30 @@ export async function understandAndDecideEmail({ subject, from = '', body }) {
         items: {
           type: 'OBJECT',
           properties: {
-            date: { type: 'STRING' },
+            date: {
+              type: 'STRING',
+              description: 'Resolved YYYY-MM-DD date explicitly stated or resolved from relative phrase.',
+            },
+            time: {
+              type: 'STRING',
+              description: 'Explicit time if mentioned (e.g., "10:00 AM"), otherwise empty string.',
+            },
             dateType: {
               type: 'STRING',
               enum: ['deadline', 'interview', 'meeting', 'appointment', 'event'],
             },
+            eventType: {
+              type: 'STRING',
+              enum: ['interview', 'meeting', 'examination', 'appointment', 'deadline', 'event'],
+            },
+            eventTitle: {
+              type: 'STRING',
+              description: 'Clear human-readable title of the event or deadline.',
+            },
             action: { type: 'STRING' },
             sourceContext: { type: 'STRING' },
           },
-          required: ['date', 'dateType', 'action', 'sourceContext'],
+          required: ['date', 'time', 'dateType', 'eventType', 'eventTitle', 'action', 'sourceContext'],
         },
       },
       requiredActions: { type: 'ARRAY', items: { type: 'STRING' } },

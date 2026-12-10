@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import { google } from 'googleapis';
-import { getAuthenticatedGmailClient } from './googleAuth.service.js';
+import {
+  getAuthenticatedGmailClient,
+  getActiveAccountDisplayName,
+  GMAIL_SEND_SCOPE,
+} from './googleAuth.service.js';
 import { classifyEmail, summarizeEmail, generateReply } from './gemini.service.js';
 import {
   Email,
@@ -15,6 +19,7 @@ import {
   isValidUpcomingDate,
   normalizeAndDeduplicateFollowups,
 } from '../utils/dateValidation.js';
+import { resolveReplyRecipient } from '../utils/recipientResolver.js';
 import { generateAndSaveDecision } from './decisionEngine.service.js';
 import { proposeAndExecuteForDecision } from './actionExecution.service.js';
 
@@ -60,20 +65,28 @@ function isEmailAnalyzed(email) {
   return Boolean(reason && reason !== 'Pending AI classification');
 }
 
-function getValidSummaryFollowups(summary) {
+function getValidSummaryFollowups(summary, referenceDate = new Date()) {
   if (!summary) return [];
   if (Array.isArray(summary.followups) && summary.followups.length > 0) {
-    return summary.followups.filter((f) => isValidUpcomingDate(f?.date));
+    return normalizeAndDeduplicateFollowups(
+      summary.emailId?._id || summary.emailId || 'unknown',
+      summary.followups,
+      { onlyUpcoming: true, referenceDate }
+    );
   }
   if (Array.isArray(summary.datesAndDeadlines) && summary.datesAndDeadlines.length > 0) {
-    return summary.datesAndDeadlines
-      .filter((d) => isValidUpcomingDate(d))
-      .map((d) => ({
-        date: String(d).trim(),
+    return normalizeAndDeduplicateFollowups(
+      summary.emailId?._id || summary.emailId || 'unknown',
+      summary.datesAndDeadlines.map((d) => ({
+        date: String(d || '').trim(),
         dateType: 'event',
+        eventType: 'event',
+        eventTitle: (summary.requiredActions?.[0] || 'Scheduled event').trim(),
         action: (summary.requiredActions?.[0] || 'Review scheduled date').trim(),
         sourceContext: summary.summary || '',
-      }));
+      })),
+      { onlyUpcoming: true, referenceDate }
+    );
   }
   return [];
 }
@@ -232,6 +245,7 @@ function normalizeGmailMessage(rawMessage) {
     threadId: rawMessage.threadId || '',
     subject: (headers.subject || '').trim() || '(No Subject)',
     from: (headers.from || '').trim() || 'Unknown Sender',
+    replyTo: (headers['reply-to'] || '').trim(),
     to: parseRecipients(headers.to),
     body: extractBody(rawMessage),
     receivedAt: parseReceivedDate(headers.date, rawMessage.internalDate),
@@ -315,12 +329,13 @@ export async function syncGmailMessages(
       }
     }
 
-    await Email.findOneAndUpdate(
+    const savedEmail = await Email.findOneAndUpdate(
       { gmailMessageId: parsed.gmailMessageId },
       {
         $set: {
           threadId: parsed.threadId,
           from: parsed.from,
+          replyTo: parsed.replyTo,
           to: parsed.to,
           subject: parsed.subject,
           body: parsed.body,
@@ -332,6 +347,15 @@ export async function syncGmailMessages(
       },
       { upsert: true, new: true }
     );
+
+    if (needsClassification && savedEmail?._id) {
+      try {
+        const decision = await generateAndSaveDecision(savedEmail._id);
+        await proposeAndExecuteForDecision(decision);
+      } catch {
+        // Keep sync resilient if decision/follow-up extraction hits a transient error
+      }
+    }
 
     syncedCount += 1;
   }
@@ -475,12 +499,16 @@ export async function createEmailSummary(id) {
   const aiSummary = await summarizeEmail({
     subject: email.subject,
     body: email.body.slice(0, 8000),
+    receivedAt: email.receivedAt || new Date(),
   });
 
-  const followups = normalizeAndDeduplicateFollowups(email._id, aiSummary.followups || []).filter(
-    (f) => isValidUpcomingDate(f.date) || !/email received date/i.test(f.date)
+  const followups = normalizeAndDeduplicateFollowups(email._id, aiSummary.followups || [], {
+    onlyUpcoming: true,
+    referenceDate: email.receivedAt || new Date(),
+  });
+  const datesAndDeadlines = followups.map(
+    (f) => `${f.date}${f.time ? ` ${f.time}` : ''} (${f.eventType || f.dateType})`
   );
-  const datesAndDeadlines = followups.map((f) => `${f.date} (${f.dateType})`);
 
   const saved = await EmailSummary.findOneAndUpdate(
     { emailId: email._id },
@@ -565,7 +593,11 @@ export async function reprocessUnclassifiedEmails(limit = 25) {
 /**
  * Generate and persist a reply draft in ReplyDraft without sending any email.
  */
-export async function createEmailReplyDraft(id, tone = 'Professional') {
+export async function createEmailReplyDraft(
+  id,
+  tone = 'Professional',
+  connectedAccount = null
+) {
   const query = mongoose.Types.ObjectId.isValid(id)
     ? { _id: id }
     : { gmailMessageId: id };
@@ -577,11 +609,39 @@ export async function createEmailReplyDraft(id, tone = 'Professional') {
     throw err;
   }
 
-  const aiReply = await generateReply({
-    subject: email.subject,
-    body: email.body.slice(0, 8000),
-    tone,
-  });
+  const existingPending = await ReplyDraft.findOne({
+    emailId: email._id,
+    status: 'draft',
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  if (existingPending) {
+    return { draft: existingPending, reusedExisting: true };
+  }
+
+  const senderName = await getActiveAccountDisplayName(connectedAccount);
+
+  let aiReply;
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      aiReply = await generateReply({
+        subject: email.subject,
+        body: email.body.slice(0, 8000),
+        tone,
+        senderName,
+        recipient: email.from,
+      });
+      break;
+    } catch (err) {
+      lastErr = err;
+      const transient = [429, 502, 503].includes(err?.statusCode);
+      if (!transient || attempt === 2) throw err;
+      await new Promise((r) => setTimeout(r, (attempt + 1) * 1500));
+    }
+  }
+  if (!aiReply) throw lastErr;
 
   const saved = await ReplyDraft.create({
     emailId: email._id,
@@ -599,7 +659,7 @@ export async function createEmailReplyDraft(id, tone = 'Professional') {
     details: `Generated ${saved.tone} reply draft for "${email.subject}"`,
   });
 
-  return saved.toObject();
+  return { draft: saved.toObject(), reusedExisting: false };
 }
 
 /**
@@ -670,12 +730,35 @@ export async function getAgentOverviewData() {
 /**
  * List reply drafts with their parent email context for human approval (never auto-sends).
  */
-export async function listReplyDrafts() {
-  return ReplyDraft.find()
+export async function listReplyDrafts(connectedEmail = '') {
+  const drafts = await ReplyDraft.find()
     .sort({ createdAt: -1 })
     .limit(50)
-    .populate('emailId', 'subject from receivedAt category priority body')
+    .populate('emailId', 'subject from replyTo receivedAt category priority body')
     .lean();
+
+  return drafts.map((d) => {
+    let resolvedRecipient = null;
+    if (d.emailId) {
+      try {
+        const res = resolveReplyRecipient(d.emailId, connectedEmail, { allowSelfReply: false });
+        resolvedRecipient = {
+          address: res.address,
+          toHeader: res.toHeader,
+          source: res.source,
+          blockedReason: null,
+        };
+      } catch (err) {
+        resolvedRecipient = {
+          address: '',
+          toHeader: d.emailId.replyTo || d.emailId.from || '',
+          source: d.emailId.replyTo ? 'reply-to' : 'from',
+          blockedReason: err.message,
+        };
+      }
+    }
+    return { ...d, resolvedRecipient };
+  });
 }
 
 /**
@@ -706,6 +789,9 @@ export async function updateReplyDraftStatus(draftId, { status, draft, subject }
   if (typeof draft === 'string' && draft.trim()) existing.draft = draft.trim();
   if (typeof subject === 'string' && subject.trim()) existing.subject = subject.trim();
   if (status) existing.status = status;
+  if (status === 'approved' && previousStatus !== 'approved') {
+    existing.approvedAt = new Date();
+  }
 
   await existing.save();
 
@@ -721,6 +807,215 @@ export async function updateReplyDraftStatus(draftId, { status, draft, subject }
   return ReplyDraft.findById(existing._id)
     .populate('emailId', 'subject from receivedAt category priority body')
     .lean();
+}
+
+function sanitizeHeader(value = '') {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+/**
+ * Build a base64url-encoded RFC 2822 MIME email for Gmail users.messages.send.
+ */
+export function buildReplyMimeRaw({
+  from,
+  to,
+  subject,
+  body,
+  inReplyTo = '',
+  references = '',
+}) {
+  const headers = [
+    `From: ${sanitizeHeader(from)}`,
+    `To: ${sanitizeHeader(to)}`,
+    `Subject: ${sanitizeHeader(subject)}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset="UTF-8"',
+  ];
+
+  if (inReplyTo) headers.push(`In-Reply-To: ${sanitizeHeader(inReplyTo)}`);
+  if (references) headers.push(`References: ${sanitizeHeader(references)}`);
+
+  const mime = `${headers.join('\r\n')}\r\n\r\n${String(body || '')}`;
+  return Buffer.from(mime, 'utf8').toString('base64url');
+}
+
+/**
+ * Send an approved (or explicitly approved-and-confirmed) ReplyDraft via Gmail API.
+ * Enforces idempotency, never sends rejected drafts, and marks 'sent' only after Gmail confirms.
+ */
+export async function sendReplyDraft(
+  draftId,
+  { approveIfPending = false, confirmSend = false, allowSelfReply = false } = {},
+  connectedAccount = null,
+  gmailSenderOverride = null
+) {
+  if (!confirmSend) {
+    const err = new Error('Explicit user confirmation is required before sending an email.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(draftId)) {
+    const err = new Error('Invalid draft ID');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const existing = await ReplyDraft.findById(draftId);
+  if (!existing) {
+    const err = new Error('Reply draft not found');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (existing.status === 'discarded') {
+    const err = new Error('Rejected drafts cannot be sent.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  if (existing.status === 'sent') {
+    const populated = await ReplyDraft.findById(existing._id)
+      .populate('emailId', 'subject from receivedAt category priority body threadId gmailMessageId')
+      .lean();
+    return { draft: populated, deduplicated: true };
+  }
+
+  if (existing.status === 'draft' && !approveIfPending) {
+    const err = new Error('Pending drafts must be explicitly approved before sending.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const email = await Email.findById(existing.emailId).lean();
+  if (!email) {
+    const err = new Error('Associated original email not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Strictly validate recipient on backend before acquiring send lock or calling Gmail
+  const connectedEmailForCheck = connectedAccount?.emailAddress || '';
+  const preResolved = resolveReplyRecipient(email, connectedEmailForCheck, { allowSelfReply });
+
+  if (existing.status === 'draft' && approveIfPending) {
+    existing.status = 'approved';
+    existing.approvedAt = new Date();
+    await existing.save();
+  }
+
+  // Atomic idempotency lock to prevent duplicate sends from concurrent clicks
+  const locked = await ReplyDraft.findOneAndUpdate(
+    { _id: existing._id, status: 'approved', sendInProgress: { $ne: true } },
+    { $set: { sendInProgress: true, sendError: '' } },
+    { returnDocument: 'after' }
+  );
+
+  if (!locked) {
+    const current = await ReplyDraft.findById(existing._id)
+      .populate('emailId', 'subject from receivedAt category priority body')
+      .lean();
+    if (current?.status === 'sent') {
+      return { draft: current, deduplicated: true };
+    }
+    const err = new Error('Draft is already being sent. Please wait.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  try {
+    let account;
+    let sendFn;
+
+    if (gmailSenderOverride) {
+      account = connectedAccount || { emailAddress: 'test@example.com', displayName: '' };
+      sendFn = gmailSenderOverride;
+    } else {
+      const auth = await getAuthenticatedGmailClient(connectedAccount);
+      account = auth.account;
+
+      if (
+        Array.isArray(account.grantedScopes) &&
+        account.grantedScopes.length > 0 &&
+        !account.grantedScopes.includes(GMAIL_SEND_SCOPE)
+      ) {
+        const scopeErr = new Error(
+          'Gmail send permission not granted. Please disconnect and reconnect Gmail in Settings.'
+        );
+        scopeErr.statusCode = 403;
+        throw scopeErr;
+      }
+
+      const gmail = google.gmail({ version: 'v1', auth: auth.oauth2Client });
+      sendFn = (requestBody) =>
+        gmail.users.messages.send({ userId: 'me', requestBody });
+    }
+
+    const resolved = resolveReplyRecipient(email, account.emailAddress, { allowSelfReply });
+    const fromHeader = account.displayName?.trim()
+      ? `"${sanitizeHeader(account.displayName)}" <${account.emailAddress}>`
+      : account.emailAddress;
+
+    const messageRef = email.gmailMessageId ? `<${email.gmailMessageId}@mail.gmail.com>` : '';
+    const raw = buildReplyMimeRaw({
+      from: fromHeader,
+      to: resolved.toHeader,
+      subject: locked.subject,
+      body: locked.draft,
+      inReplyTo: messageRef,
+      references: messageRef,
+    });
+
+    const sendRes = await sendFn({
+      raw,
+      threadId: email.threadId || undefined,
+    });
+
+    const sentMessageId = sendRes?.data?.id;
+    if (!sentMessageId) {
+      throw new Error('Gmail API did not return a sent message ID.');
+    }
+
+    locked.status = 'sent';
+    locked.sentMessageId = sentMessageId;
+    locked.sentThreadId = sendRes?.data?.threadId || email.threadId || '';
+    locked.sentTo = resolved.toHeader;
+    locked.sentAt = new Date();
+    locked.sendInProgress = false;
+    locked.sendError = '';
+    await locked.save();
+
+    await recordAutomationLogOnce({
+      action: 'reply_sent',
+      status: 'success',
+      emailId: email._id,
+      details: `Sent reply "${locked.subject}" to ${resolved.toHeader} (Gmail ID: ${sentMessageId})`,
+      metadata: {
+        draftId: String(locked._id),
+        sentMessageId,
+        sentThreadId: locked.sentThreadId,
+        sentTo: resolved.toHeader,
+      },
+    });
+
+    const populated = await ReplyDraft.findById(locked._id)
+      .populate('emailId', 'subject from receivedAt category priority body')
+      .lean();
+    return { draft: populated, deduplicated: false };
+  } catch (err) {
+    locked.sendInProgress = false;
+    locked.sendError = err?.message || 'Failed to send email via Gmail';
+    await locked.save().catch(() => {});
+
+    await recordAutomationLogOnce({
+      action: 'reply_send_failed',
+      status: 'failed',
+      emailId: email._id,
+      details: `Failed to send reply "${locked.subject}": ${locked.sendError}`,
+    }).catch(() => {});
+
+    throw err;
+  }
 }
 
 /**
@@ -759,7 +1054,7 @@ export async function listFollowups() {
 
   for (const summary of latestByEmail.values()) {
     const email = summary.emailId;
-    const validItems = getValidSummaryFollowups(summary);
+    const validItems = getValidSummaryFollowups(summary, email.receivedAt || new Date());
 
     for (const item of validItems) {
       const date = (item.date || '').trim();
@@ -774,7 +1069,11 @@ export async function listFollowups() {
         emailSubject: email.subject,
         emailFrom: email.from,
         date,
+        time: item.time || '',
         dateType: item.dateType || 'event',
+        eventType: item.eventType || item.dateType || 'event',
+        eventTitle: item.eventTitle || action,
+        trackingStatus: 'Upcoming',
         action,
         sourceContext: item.sourceContext || '',
       });
@@ -794,11 +1093,19 @@ export async function listActionCenterItems() {
     .lean();
 
   const emailIds = emails.map((e) => e._id);
-  const [summaries, decisions, actions] = await Promise.all([
+  const [summaries, decisions, actions, pendingDrafts] = await Promise.all([
     EmailSummary.find({ emailId: { $in: emailIds } }).sort({ createdAt: -1 }).lean(),
     EmailDecision.find({ emailId: { $in: emailIds } }).lean(),
     AgentAction.find({ emailId: { $in: emailIds } }).sort({ createdAt: -1 }).lean(),
+    ReplyDraft.find({ emailId: { $in: emailIds }, status: 'draft' })
+      .select('emailId _id subject')
+      .lean(),
   ]);
+
+  const pendingDraftByEmail = new Map();
+  for (const d of pendingDrafts) {
+    pendingDraftByEmail.set(String(d.emailId), d);
+  }
 
   const latestSummaryByEmail = new Map();
   for (const s of summaries) {
@@ -823,6 +1130,7 @@ export async function listActionCenterItems() {
     const decision = decisionByEmail.get(key) || null;
     const latestAction = latestActionByEmail.get(key) || null;
     const recommendation = buildActionRecommendation(email, summary);
+    const pendingDraft = pendingDraftByEmail.get(key) || null;
 
     return {
       ...email,
@@ -836,6 +1144,8 @@ export async function listActionCenterItems() {
       decisionStatus: decision?.status || null,
       decisionId: decision?._id || null,
       latestAction,
+      hasPendingDraft: Boolean(pendingDraft),
+      pendingDraftId: pendingDraft?._id || null,
       summary: summary?.summary || null,
       requiredActions: summary?.requiredActions || [],
       followups: summary?.followups || [],

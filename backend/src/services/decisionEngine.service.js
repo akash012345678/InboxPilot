@@ -53,16 +53,16 @@ function clampConfidence(value) {
  */
 async function understandWithBoundedRetry(payload) {
   let lastErr;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       return await understandAndDecideEmail(payload);
     } catch (err) {
       lastErr = err;
       const transient = [429, 502, 503].includes(err?.statusCode);
-      if (!transient || attempt === 1) {
+      if (!transient || attempt === 2) {
         throw err;
       }
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
     }
   }
   throw lastErr;
@@ -92,12 +92,13 @@ export async function generateAndSaveDecision(
       subject: email.subject,
       from: email.from,
       body: email.body.slice(0, 8000),
+      receivedAt: email.receivedAt || new Date(),
     }));
 
   const intent = SUPPORTED_INTENTS.includes(understanding?.intent)
     ? understanding.intent
     : 'Other';
-  const decisionType = SUPPORTED_DECISION_TYPES.includes(understanding?.decisionType)
+  let decisionType = SUPPORTED_DECISION_TYPES.includes(understanding?.decisionType)
     ? understanding.decisionType
     : 'information_review';
 
@@ -105,8 +106,19 @@ export async function generateAndSaveDecision(
   const detectedDates = normalizeAndDeduplicateFollowups(
     email._id,
     understanding?.detectedDates || [],
-    { onlyUpcoming: true }
+    { onlyUpcoming: true, referenceDate: email.receivedAt || new Date() }
   );
+
+  // "No reply required" must never suppress detected upcoming events or deadlines
+  if (
+    detectedDates.length > 0 &&
+    (decisionType === 'no_action_required' || decisionType === 'information_review')
+  ) {
+    const hasDeadline = detectedDates.some(
+      (d) => d.dateType === 'deadline' || d.eventType === 'deadline'
+    );
+    decisionType = hasDeadline ? 'deadline_tracking' : 'event_tracking';
+  }
 
   const importantInformation = Array.isArray(understanding?.importantInformation)
     ? understanding.importantInformation.map((s) => String(s).trim()).filter(Boolean)
@@ -148,9 +160,15 @@ export async function generateAndSaveDecision(
     { upsert: true, new: true }
   );
 
+  const hasUpcomingInterview = detectedDates.some(
+    (d) => d.eventType === 'interview' || d.dateType === 'interview'
+  );
+
   // Sync Email classification fields from validated understanding
   email.category = understanding?.category || email.category || 'Other';
-  email.priority = understanding?.priority || email.priority || 'Medium';
+  email.priority = hasUpcomingInterview
+    ? 'High'
+    : understanding?.priority || email.priority || 'Medium';
   email.requiresReply = Boolean(understanding?.requiresReply);
   email.sentiment = understanding?.sentiment || email.sentiment || 'Neutral';
   email.classificationReason = decision.reason;

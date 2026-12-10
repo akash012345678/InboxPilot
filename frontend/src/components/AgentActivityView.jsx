@@ -10,6 +10,8 @@ function formatOp(action = '') {
     reply_draft_generate: 'Reply Draft Generation',
     reply_draft_approved: 'Reply Draft Approved',
     reply_draft_rejected: 'Reply Draft Rejected',
+    reply_sent: 'Reply Sent via Gmail',
+    reply_send_failed: 'Reply Send Failed',
     decision_generated: 'AI Decision Generated',
     action_proposed: 'Agent Action Proposed',
     action_approved: 'Agent Action Approved',

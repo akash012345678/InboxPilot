@@ -4,7 +4,9 @@ import env from '../config/env.js';
 import { ConnectedAccount } from '../models/index.js';
 import { encryptToken, decryptToken } from '../utils/crypto.js';
 
-const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+export const GOOGLE_PROFILE_SCOPE = 'https://www.googleapis.com/auth/userinfo.profile';
 const STATE_TTL_MS = 10 * 60 * 1000;
 const pendingStates = new Map();
 
@@ -40,12 +42,122 @@ export function generateGoogleAuthUrl() {
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: [GMAIL_READONLY_SCOPE],
+    scope: [GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE, GOOGLE_PROFILE_SCOPE],
     state,
     include_granted_scopes: true,
   });
 
   return { url, state };
+}
+
+function extractDisplayNameFromHeader(headerValue = '', targetEmail = '') {
+  if (!headerValue || !targetEmail) return '';
+  const escaped = targetEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = headerValue.match(new RegExp(`"?([^"<]+?)"?\\s*<\\s*${escaped}\\s*>`, 'i'));
+  if (!match?.[1]) return '';
+  const name = match[1].trim();
+  if (!name || name.toLowerCase() === targetEmail.toLowerCase()) return '';
+  return name;
+}
+
+/**
+ * Resolve and persist the connected Gmail account owner's display name using gmail.readonly
+ * without guessing from the email address or requesting extra OAuth scopes.
+ */
+export async function resolveConnectedAccountDisplayName(accountDoc, oauth2Client = null) {
+  if (!accountDoc) return '';
+  if (accountDoc.displayName?.trim()) return accountDoc.displayName.trim();
+
+  let client = oauth2Client;
+  let account = accountDoc;
+  if (!client) {
+    try {
+      const auth = await getAuthenticatedGmailClient(accountDoc);
+      client = auth.oauth2Client;
+      account = auth.account;
+    } catch {
+      return '';
+    }
+  }
+
+  let discoveredName = '';
+  try {
+    const oauth2 = google.oauth2({ version: 'v2', auth: client });
+    const userInfo = await oauth2.userinfo.get();
+    if (userInfo?.data?.name?.trim()) {
+      discoveredName = userInfo.data.name.trim();
+    }
+  } catch {
+    // Token may only have gmail.readonly; fall back to Gmail message headers
+  }
+
+  if (!discoveredName) {
+    try {
+      const gmail = google.gmail({ version: 'v1', auth: client });
+    const sentRes = await gmail.users.messages.list({
+      userId: 'me',
+      q: 'in:sent',
+      maxResults: 5,
+    });
+    for (const ref of sentRes?.data?.messages || []) {
+      const msg = await gmail.users.messages.get({
+        userId: 'me',
+        id: ref.id,
+        format: 'metadata',
+        metadataHeaders: ['From'],
+      });
+      const fromHeader =
+        msg?.data?.payload?.headers?.find((h) => h.name?.toLowerCase() === 'from')?.value || '';
+      discoveredName = extractDisplayNameFromHeader(fromHeader, account.emailAddress);
+      if (discoveredName) break;
+    }
+
+    if (!discoveredName) {
+      const toRes = await gmail.users.messages.list({
+        userId: 'me',
+        q: `to:${account.emailAddress}`,
+        maxResults: 5,
+      });
+      for (const ref of toRes?.data?.messages || []) {
+        const msg = await gmail.users.messages.get({
+          userId: 'me',
+          id: ref.id,
+          format: 'metadata',
+          metadataHeaders: ['To'],
+        });
+        const toHeader =
+          msg?.data?.payload?.headers?.find((h) => h.name?.toLowerCase() === 'to')?.value || '';
+        discoveredName = extractDisplayNameFromHeader(toHeader, account.emailAddress);
+        if (discoveredName) break;
+      }
+    }
+    } catch {
+      // Non-fatal: omit display name if Gmail metadata lookup fails
+    }
+  }
+
+  if (discoveredName && account._id) {
+    await ConnectedAccount.updateOne(
+      { _id: account._id },
+      { $set: { displayName: discoveredName } }
+    ).catch(() => {});
+    account.displayName = discoveredName;
+  }
+
+  return discoveredName;
+}
+
+/**
+ * Get the active connected Gmail account's display name (supports multiple stored accounts).
+ */
+export async function getActiveAccountDisplayName(accountDoc = null) {
+  const account =
+    accountDoc ||
+    (await ConnectedAccount.findOne({ provider: 'google', status: 'connected' }).sort({
+      connectedAt: -1,
+    }));
+  if (!account) return '';
+  return resolveConnectedAccountDisplayName(account);
 }
 
 /**
@@ -94,6 +206,9 @@ export async function handleGoogleOAuthCallback({ code, state, error }) {
     : existing?.encryptedRefreshToken || '';
 
   const tokenExpiry = tokens.expiry_date ? new Date(tokens.expiry_date) : null;
+  const grantedScopes = typeof tokens.scope === 'string'
+    ? tokens.scope.split(/\s+/).filter(Boolean)
+    : [];
 
   // Disconnect any other previously active Google account so one active inbox is tracked
   await ConnectedAccount.updateMany(
@@ -110,6 +225,7 @@ export async function handleGoogleOAuthCallback({ code, state, error }) {
         encryptedAccessToken,
         encryptedRefreshToken,
         tokenExpiry,
+        grantedScopes,
         connectedAt: new Date(),
         status: 'connected',
       },
@@ -117,8 +233,11 @@ export async function handleGoogleOAuthCallback({ code, state, error }) {
     { upsert: true, new: true }
   );
 
+  await resolveConnectedAccountDisplayName(account, oauth2Client).catch(() => '');
+
   return {
     emailAddress: account.emailAddress,
+    displayName: account.displayName || '',
     provider: account.provider,
     connectedAt: account.connectedAt,
     status: account.status,
@@ -133,12 +252,20 @@ export async function getGoogleAuthStatus() {
     provider: 'google',
     status: 'connected',
   })
-    .select('emailAddress provider connectedAt lastSyncedAt status')
+    .sort({ connectedAt: -1 })
+    .select('emailAddress displayName provider grantedScopes connectedAt lastSyncedAt status')
     .lean();
 
   return {
     connected: Boolean(account),
-    account: account || null,
+    account: account
+      ? {
+          ...account,
+          hasSendScope: Array.isArray(account.grantedScopes)
+            ? account.grantedScopes.includes(GMAIL_SEND_SCOPE)
+            : false,
+        }
+      : null,
   };
 }
 
@@ -150,8 +277,8 @@ export async function getAuthenticatedGmailClient(accountDoc = null) {
     accountDoc ||
     (await ConnectedAccount.findOne({ provider: 'google', status: 'connected' }));
 
-  if (!account || account.status !== 'connected') {
-    const err = new Error('No connected Gmail account found');
+  if (!account || account.status !== 'connected' || !account.encryptedAccessToken) {
+    const err = new Error('No connected Gmail account found. Please connect Gmail.');
     err.statusCode = 401;
     throw err;
   }
@@ -175,14 +302,19 @@ export async function getAuthenticatedGmailClient(accountDoc = null) {
     const { credentials } = await oauth2Client.refreshAccessToken();
     oauth2Client.setCredentials(credentials);
 
-    account.encryptedAccessToken = encryptToken(credentials.access_token);
-    if (credentials.refresh_token) {
-      account.encryptedRefreshToken = encryptToken(credentials.refresh_token);
+    const tokenUpdates = {};
+    if (credentials?.access_token) {
+      tokenUpdates.encryptedAccessToken = encryptToken(credentials.access_token);
     }
-    account.tokenExpiry = credentials.expiry_date
-      ? new Date(credentials.expiry_date)
-      : account.tokenExpiry;
-    await account.save();
+    if (credentials?.refresh_token) {
+      tokenUpdates.encryptedRefreshToken = encryptToken(credentials.refresh_token);
+    }
+    if (credentials?.expiry_date) {
+      tokenUpdates.tokenExpiry = new Date(credentials.expiry_date);
+    }
+    if (Object.keys(tokenUpdates).length > 0) {
+      await ConnectedAccount.updateOne({ _id: account._id }, { $set: tokenUpdates });
+    }
   }
 
   return { oauth2Client, account };
@@ -205,7 +337,9 @@ export async function disconnectGoogleAccount() {
   try {
     const tokenToRevoke = account.encryptedRefreshToken
       ? decryptToken(account.encryptedRefreshToken)
-      : decryptToken(account.encryptedAccessToken);
+      : account.encryptedAccessToken
+        ? decryptToken(account.encryptedAccessToken)
+        : '';
     if (tokenToRevoke) {
       await oauth2Client.revokeToken(tokenToRevoke);
     }
@@ -213,11 +347,13 @@ export async function disconnectGoogleAccount() {
     // Token may already be expired or revoked remotely; proceed with local cleanup
   }
 
-  account.status = 'disconnected';
-  account.encryptedAccessToken = '';
-  account.encryptedRefreshToken = '';
-  account.tokenExpiry = null;
-  await account.save();
+  await ConnectedAccount.updateOne(
+    { _id: account._id },
+    {
+      $set: { status: 'disconnected', tokenExpiry: null },
+      $unset: { encryptedAccessToken: '', encryptedRefreshToken: '' },
+    }
+  );
 
   return {
     disconnected: true,

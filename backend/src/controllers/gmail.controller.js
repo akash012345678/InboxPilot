@@ -8,6 +8,7 @@ import {
   getAgentOverviewData,
   listReplyDrafts,
   updateReplyDraftStatus,
+  sendReplyDraft,
   listFollowups,
   listActionCenterItems,
   listAgentActivity,
@@ -108,8 +109,12 @@ export async function summarizeMessageById(req, res, next) {
 export async function draftReplyForMessageById(req, res, next) {
   try {
     const tone = ALLOWED_TONES.includes(req.body?.tone) ? req.body.tone : 'Professional';
-    const draft = await createEmailReplyDraft(req.params.id, tone);
-    return res.status(200).json({ draft });
+    const { draft, reusedExisting } = await createEmailReplyDraft(
+      req.params.id,
+      tone,
+      req.connectedAccount
+    );
+    return res.status(200).json({ draft, reusedExisting });
   } catch (error) {
     return next(error);
   }
@@ -132,7 +137,7 @@ export async function getOverview(req, res, next) {
  */
 export async function getDrafts(req, res, next) {
   try {
-    const drafts = await listReplyDrafts();
+    const drafts = await listReplyDrafts(req.connectedAccount?.emailAddress || '');
     return res.status(200).json({ drafts });
   } catch (error) {
     return next(error);
@@ -151,6 +156,23 @@ export async function patchDraft(req, res, next) {
       subject,
     });
     return res.status(200).json({ draft: updated });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * POST /api/gmail/drafts/:draftId/send
+ */
+export async function postSendDraft(req, res, next) {
+  try {
+    const { approveIfPending = false, confirmSend = false } = req.body || {};
+    const { draft, deduplicated } = await sendReplyDraft(
+      req.params.draftId,
+      { approveIfPending: Boolean(approveIfPending), confirmSend: Boolean(confirmSend) },
+      req.connectedAccount
+    );
+    return res.status(200).json({ draft, deduplicated });
   } catch (error) {
     return next(error);
   }

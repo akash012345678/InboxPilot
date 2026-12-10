@@ -85,12 +85,29 @@ export default function ActionCenterView({
   }
 
   async function handlePrepareDraft(emailId) {
+    if (draftingId) return;
     setDraftingId(emailId);
     setError('');
     setNotice('');
     try {
-      await draftGmailReplyApi(emailId, 'Professional');
-      setNotice('Reply draft generated and sent to Approvals for your review.');
+      const res = await draftGmailReplyApi(emailId, 'Professional');
+      setItems((prev) =>
+        prev.map((item) =>
+          item._id === emailId
+            ? {
+                ...item,
+                hasPendingDraft: true,
+                pendingDraftId: res?.draft?._id || item.pendingDraftId,
+              }
+            : item
+        )
+      );
+      await onRefreshStatus?.();
+      setNotice(
+        res?.reusedExisting
+          ? `A pending reply draft ("${res?.draft?.subject}") is already waiting in Approvals.`
+          : `Reply draft "${res?.draft?.subject || ''}" generated and saved to Approvals (not sent).`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate reply draft');
     } finally {
@@ -236,6 +253,11 @@ export default function ActionCenterView({
                         Needs Review
                       </span>
                     )}
+                    {email.hasPendingDraft && (
+                      <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                        Draft Awaiting Approval
+                      </span>
+                    )}
                     {email.latestAction?.executionStatus && (
                       <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
                         <Clock className="h-3 w-3" />
@@ -276,21 +298,31 @@ export default function ActionCenterView({
                       </button>
                     )
                   )}
-                  {email.requiresReply && (
-                    <button
-                      type="button"
-                      onClick={() => handlePrepareDraft(email._id)}
-                      disabled={draftingId === email._id}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-60"
-                    >
-                      {draftingId === email._id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Reply className="h-3.5 w-3.5" />
-                      )}
-                      Prepare Reply Draft
-                    </button>
-                  )}
+                  {email.requiresReply &&
+                    (email.hasPendingDraft ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('approvals')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Review Draft in Approvals
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePrepareDraft(email._id)}
+                        disabled={draftingId === email._id}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-60"
+                      >
+                        {draftingId === email._id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Reply className="h-3.5 w-3.5" />
+                        )}
+                        {draftingId === email._id ? 'Generating Draft...' : 'Prepare Reply Draft'}
+                      </button>
+                    ))}
                   <button
                     type="button"
                     onClick={() => onOpenEmail(email._id)}

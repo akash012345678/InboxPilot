@@ -78,6 +78,7 @@ export default function DashboardView({
     return (
       <ApprovalsView
         isConnected={isConnected}
+        authStatus={authStatus}
         onRefreshStatus={onRefreshStatus}
       />
     );

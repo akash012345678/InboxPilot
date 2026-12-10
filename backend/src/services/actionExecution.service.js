@@ -10,6 +10,7 @@ import {
 } from '../models/index.js';
 import env from '../config/env.js';
 import { generateReply } from './gemini.service.js';
+import { getActiveAccountDisplayName } from './googleAuth.service.js';
 import { evaluateActionRisk, validateActionExecution } from './permission.service.js';
 import { mapDecisionToActionType } from './decisionEngine.service.js';
 import { normalizeAndDeduplicateFollowups } from '../utils/dateValidation.js';
@@ -19,9 +20,11 @@ const ACTION_REGISTRY = {
     const followups = normalizeAndDeduplicateFollowups(
       email._id,
       decision.detectedDates || [],
-      { onlyUpcoming: true }
+      { onlyUpcoming: true, referenceDate: email.receivedAt || new Date() }
     );
-    const datesAndDeadlines = followups.map((f) => `${f.date} (${f.dateType})`);
+    const datesAndDeadlines = followups.map(
+      (f) => `${f.date}${f.time ? ` ${f.time}` : ''} (${f.eventType || f.dateType})`
+    );
 
     const summary = await EmailSummary.findOneAndUpdate(
       { emailId: email._id },
@@ -58,10 +61,13 @@ const ACTION_REGISTRY = {
       };
     }
 
+    const senderName = await getActiveAccountDisplayName();
     const aiReply = await generateReply({
       subject: email.subject,
       body: email.body.slice(0, 8000),
       tone: 'Professional',
+      senderName,
+      recipient: email.from,
     });
 
     const saved = await ReplyDraft.create({
@@ -244,6 +250,18 @@ async function runPermittedAction(action, email, decision) {
       },
       executedAt: new Date(),
     });
+
+    // When a reply draft is created for an email that also has explicit dates/events,
+    // persist the follow-up/event record too (without duplicating).
+    if (
+      action.actionType === 'create_reply_draft' &&
+      Array.isArray(decision.detectedDates) &&
+      decision.detectedDates.length > 0
+    ) {
+      await proposeAndExecuteForDecision(decision, {
+        requestedActionType: 'create_followup',
+      }).catch(() => {});
+    }
 
     return { action: action.toObject(), deduplicated: false };
   } catch (err) {
