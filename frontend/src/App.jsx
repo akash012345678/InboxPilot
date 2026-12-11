@@ -115,7 +115,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#050814] text-slate-100">
+    <div className="flex min-h-screen bg-[#F5ECDD] text-[#333333]">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}

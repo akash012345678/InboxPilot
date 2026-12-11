@@ -1,7 +1,7 @@
 import { Menu, Activity, Mail, RefreshCw, Loader2 } from 'lucide-react';
 
 /**
- * Top bar displaying current view title, connected Gmail pill, sync trigger, and agent status.
+ * Top bar displaying current view title, connected Gmail pill, sync trigger, and API status.
  */
 export default function Header({
   title,
@@ -12,9 +12,9 @@ export default function Header({
   syncing = false,
 }) {
   const statusStyles = {
-    online: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
-    offline: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
-    checking: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    online: 'border-[#333333]/20 bg-[#F5ECDD] text-[#333333]',
+    offline: 'border-[#C65D2E] bg-[#C65D2E] text-[#F5ECDD]',
+    checking: 'border-[#333333]/15 bg-[#F5ECDD] text-[#333333]/75',
   };
 
   const statusLabels = {
@@ -26,26 +26,26 @@ export default function Header({
   const state = healthStatus || 'checking';
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-800/80 bg-[#060a14]/90 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#333333]/15 bg-[#F5ECDD]/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onOpenSidebar}
-          className="rounded-lg border border-slate-800 bg-slate-900 p-2 text-slate-300 hover:bg-slate-800 hover:text-white lg:hidden"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#333333]/20 bg-[#F5ECDD] text-[#333333] transition-colors hover:border-[#C65D2E] lg:hidden"
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
+        <h1 className="text-lg font-bold tracking-tight text-[#333333] sm:text-xl">
           {title}
         </h1>
       </div>
 
       <div className="flex items-center gap-2.5">
         {gmailEmail && (
-          <div className="hidden items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/80 px-3 py-1 text-xs text-slate-300 sm:inline-flex">
-            <Mail className="h-3.5 w-3.5 text-indigo-400" />
-            <span className="max-w-[180px] truncate">{gmailEmail}</span>
+          <div className="hidden h-9 items-center gap-2 rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-3.5 text-xs font-medium text-[#333333] sm:inline-flex">
+            <Mail className="h-3.5 w-3.5 text-[#C65D2E]" />
+            <span className="max-w-[190px] truncate">{gmailEmail}</span>
           </div>
         )}
 
@@ -54,7 +54,7 @@ export default function Header({
             type="button"
             onClick={onSync}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200 transition-colors hover:bg-indigo-500/25 disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 text-xs font-semibold text-[#F5ECDD] transition-colors hover:bg-[#C65D2E]/90 disabled:opacity-60"
           >
             {syncing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -65,14 +65,18 @@ export default function Header({
           </button>
         )}
 
-        <span className="hidden rounded-full border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 md:inline-flex">
+        <span className="hidden h-9 items-center rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-3 text-xs font-medium text-[#333333]/80 md:inline-flex">
           Scheduler: Manual
         </span>
 
         <div
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${statusStyles[state]}`}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold ${statusStyles[state]}`}
         >
-          <Activity className="h-3.5 w-3.5" />
+          <Activity
+            className={`h-3.5 w-3.5 ${
+              state === 'offline' ? 'text-[#F5ECDD]' : 'text-[#C65D2E]'
+            }`}
+          />
           <span>{statusLabels[state]}</span>
         </div>
       </div>

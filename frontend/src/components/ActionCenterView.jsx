@@ -16,19 +16,18 @@ import {
 } from '../api/aiClient';
 
 const ACTION_BADGE_STYLES = {
-  pending_analysis: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
-  reply_required: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-  deadline_tracking: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
-  event_tracking: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',
-  registration_or_application: 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30',
-  document_or_information_request: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-  information_review: 'bg-amber-500/15 text-amber-200 ring-amber-500/30',
-  no_action_required: 'bg-slate-800 text-slate-300 ring-slate-700',
+  pending_analysis: 'bg-[#F5ECDD] text-[#333333]/80 ring-[#333333]/20',
+  reply_required: 'bg-[#C65D2E] text-[#F5ECDD] ring-[#C65D2E]',
+  deadline_tracking: 'bg-[#F5ECDD] text-[#333333] ring-[#C65D2E]',
+  event_tracking: 'bg-[#F5ECDD] text-[#333333] ring-[#333333]/30',
+  registration_or_application: 'bg-[#333333] text-[#F5ECDD] ring-[#333333]',
+  document_or_information_request: 'bg-[#C65D2E] text-[#F5ECDD] ring-[#C65D2E]',
+  information_review: 'bg-[#F5ECDD] text-[#333333] ring-[#333333]/25',
+  no_action_required: 'bg-[#F5ECDD] text-[#333333]/70 ring-[#333333]/15',
 };
 
 /**
- * Dedicated Action Center distinguishing reply required, deadline tracking,
- * event tracking, information review, and no action required.
+ * AI Decision & Action Center dashboard.
  */
 export default function ActionCenterView({
   isConnected,
@@ -140,10 +139,10 @@ export default function ActionCenterView({
 
   if (!isConnected) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0b1120] p-12 text-center">
-        <Zap className="mx-auto h-8 w-8 text-slate-500" />
-        <h3 className="mt-3 text-base font-semibold text-white">Action Center</h3>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="rounded-xl border border-dashed border-[#333333]/25 bg-[#F5ECDD] p-12 text-center">
+        <Zap className="mx-auto h-8 w-8 text-[#C65D2E]" />
+        <h3 className="mt-3 text-base font-semibold text-[#333333]">Action Center</h3>
+        <p className="mt-1 text-sm text-[#333333]/70">
           Connect your Gmail account to detect emails requiring action.
         </p>
       </div>
@@ -152,11 +151,11 @@ export default function ActionCenterView({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-white">Action Center</h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Action recommendations derived from email content, Gemini classification, and extracted summaries.
+          <h2 className="text-lg font-bold tracking-tight text-[#333333]">Action Center</h2>
+          <p className="mt-1 text-sm text-[#333333]/75">
+            Structured AI decisions, risk evaluation, and permitted internal action execution.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -165,7 +164,7 @@ export default function ActionCenterView({
               type="button"
               onClick={handleReprocessPending}
               disabled={reprocessing}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-2 text-xs font-medium text-amber-200 ring-1 ring-amber-500/30 hover:bg-amber-500/30 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-60"
             >
               {reprocessing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {reprocessing
@@ -173,12 +172,12 @@ export default function ActionCenterView({
                 : `Analyze ${pendingCount} Pending Email(s)`}
             </button>
           )}
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#333333]">
             <input
               type="checkbox"
               checked={showAll}
               onChange={(e) => setShowAll(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-950 text-indigo-500"
+              className="h-3.5 w-3.5 rounded border-[#333333]/40 bg-[#F5ECDD] accent-[#C65D2E]"
             />
             Include &quot;No Action Required&quot;
           </label>
@@ -186,22 +185,22 @@ export default function ActionCenterView({
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#C65D2E] bg-[#F5ECDD] px-4 py-3 text-sm font-medium text-[#333333]">
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#C65D2E]" />
           <span>{error}</span>
         </div>
       )}
 
       {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-4 py-3 text-sm font-medium text-[#333333]">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#333333]" />
             {notice}
           </span>
           <button
             type="button"
             onClick={() => onNavigate('approvals')}
-            className="text-xs font-medium underline"
+            className="text-xs font-semibold text-[#333333] underline hover:text-[#C65D2E]"
           >
             Open Approvals
           </button>
@@ -209,12 +208,12 @@ export default function ActionCenterView({
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-800/80 bg-[#0b1120] p-12 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-12 text-sm text-[#333333]/70">
+          <Loader2 className="h-4 w-4 animate-spin text-[#C65D2E]" />
           Analyzing action queue...
         </div>
       ) : visibleItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0b1120] p-12 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-[#333333]/25 bg-[#F5ECDD] p-12 text-center text-sm text-[#333333]/70">
           No emails currently require action.
         </div>
       ) : (
@@ -222,13 +221,13 @@ export default function ActionCenterView({
           {visibleItems.map((email) => (
             <div
               key={email._id}
-              className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5 transition-colors hover:border-slate-700/80"
+              className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-5 transition-colors hover:border-[#333333]/45"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ${
+                      className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${
                         ACTION_BADGE_STYLES[email.actionType] ||
                         ACTION_BADGE_STYLES.no_action_required
                       }`}
@@ -236,37 +235,37 @@ export default function ActionCenterView({
                       {email.actionLabel}
                     </span>
                     {email.intent && (
-                      <span className="rounded bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-200">
+                      <span className="rounded-md border border-[#333333]/20 bg-[#F5ECDD] px-2 py-0.5 text-[11px] font-medium text-[#333333]">
                         {email.intent}
                       </span>
                     )}
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                    <span className="rounded-md border border-[#333333]/15 bg-[#F5ECDD] px-2 py-0.5 text-[11px] text-[#333333]/80">
                       Risk: {email.riskLevel || 'low'}
                     </span>
                     {typeof email.confidence === 'number' && (
-                      <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                      <span className="rounded-md border border-[#333333]/15 bg-[#F5ECDD] px-2 py-0.5 text-[11px] text-[#333333]/80">
                         {(email.confidence * 100).toFixed(0)}% confidence
                       </span>
                     )}
                     {email.decisionStatus === 'needs_review' && (
-                      <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
+                      <span className="rounded-md bg-[#C65D2E] px-2 py-0.5 text-[11px] font-semibold text-[#F5ECDD]">
                         Needs Review
                       </span>
                     )}
                     {email.hasPendingDraft && (
-                      <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                      <span className="rounded-md border border-[#C65D2E]/45 bg-[#F5ECDD] px-2 py-0.5 text-[11px] font-semibold text-[#333333]">
                         Draft Awaiting Approval
                       </span>
                     )}
                     {email.latestAction?.executionStatus && (
-                      <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
-                        <Clock className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#333333]/20 bg-[#F5ECDD] px-2 py-0.5 text-[11px] font-medium text-[#333333]">
+                        <Clock className="h-3 w-3 text-[#C65D2E]" />
                         {email.latestAction.executionStatus}
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-2 text-base font-semibold text-white">{email.subject}</h3>
-                  <p className="mt-0.5 text-xs text-slate-400">
+                  <h3 className="mt-2.5 text-base font-semibold text-[#333333]">{email.subject}</h3>
+                  <p className="mt-0.5 text-xs text-[#333333]/75">
                     From {email.from} · {new Date(email.receivedAt).toLocaleString()}
                   </p>
                 </div>
@@ -276,7 +275,7 @@ export default function ActionCenterView({
                     <button
                       type="button"
                       onClick={() => onOpenEmail(email._id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3.5 py-2 text-xs font-medium text-amber-200 ring-1 ring-amber-500/30 hover:bg-amber-500/30"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90"
                     >
                       Review Decision
                     </button>
@@ -287,7 +286,7 @@ export default function ActionCenterView({
                         type="button"
                         onClick={() => handleExecuteAction(email._id)}
                         disabled={executingId === email._id}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-60"
                       >
                         {executingId === email._id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -303,9 +302,9 @@ export default function ActionCenterView({
                       <button
                         type="button"
                         onClick={() => onNavigate('approvals')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#333333] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#333333]/90"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#C65D2E]" />
                         Review Draft in Approvals
                       </button>
                     ) : (
@@ -313,12 +312,12 @@ export default function ActionCenterView({
                         type="button"
                         onClick={() => handlePrepareDraft(email._id)}
                         disabled={draftingId === email._id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#333333] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#333333]/90 disabled:opacity-60"
                       >
                         {draftingId === email._id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5ECDD]" />
                         ) : (
-                          <Reply className="h-3.5 w-3.5" />
+                          <Reply className="h-3.5 w-3.5 text-[#C65D2E]" />
                         )}
                         {draftingId === email._id ? 'Generating Draft...' : 'Prepare Reply Draft'}
                       </button>
@@ -326,7 +325,7 @@ export default function ActionCenterView({
                   <button
                     type="button"
                     onClick={() => onOpenEmail(email._id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3.5 py-2 text-xs font-medium text-[#333333] hover:bg-[#F5ECDD]"
                   >
                     Inspect
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -334,28 +333,28 @@ export default function ActionCenterView({
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-3 border-t border-slate-800/80 pt-4 sm:grid-cols-3">
+              <div className="mt-4 grid gap-3 border-t border-[#333333]/12 pt-4 sm:grid-cols-3">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#333333]/70">
                     What Agent Understood
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  <p className="mt-1 text-xs leading-relaxed text-[#333333]">
                     {email.summary || email.classificationReason || 'Classified from email content.'}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#333333]/70">
                     Recommended Action
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-indigo-300">
+                  <p className="mt-1 text-xs font-semibold leading-relaxed text-[#333333]">
                     {email.recommendedAction}
                   </p>
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#333333]/70">
                     Why Necessary
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                  <p className="mt-1 text-xs leading-relaxed text-[#333333]/85">
                     {email.classificationReason ||
                       `Priority: ${email.priority} · Sentiment: ${email.sentiment || 'Neutral'}`}
                   </p>

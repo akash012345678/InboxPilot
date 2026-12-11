@@ -37,27 +37,29 @@ export default function SettingsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-6">
-        <h2 className="text-base font-semibold text-white">Gmail OAuth 2.0 Connection</h2>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6">
+        <h2 className="text-lg font-bold tracking-tight text-[#333333]">Gmail OAuth 2.0 Connection</h2>
+        <p className="mt-1 text-sm text-[#333333]/75">
           Tokens are encrypted with AES-256-GCM in MongoDB and never exposed to the browser.
         </p>
 
         {error && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#C65D2E] bg-[#F5ECDD] px-4 py-3 text-sm font-medium text-[#333333]">
+            <AlertCircle className="h-4 w-4 shrink-0 text-[#C65D2E]" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="mt-4 flex flex-col gap-4 rounded-xl border border-slate-800 bg-slate-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-4 rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-white">
+            <p className="text-sm font-semibold text-[#333333]">
               {isConnected ? account?.emailAddress : 'No Gmail account connected'}
             </p>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 text-xs text-[#333333]/75">
               {isConnected
-                ? `Connected: ${new Date(account.connectedAt).toLocaleString()} · Read-only scope`
+                ? `Connected: ${new Date(account.connectedAt).toLocaleString()} · ${
+                    account?.hasSendScope ? 'Read + Send scopes' : 'Read-only scope'
+                  }`
                 : 'Use your separate testing Gmail account when authorizing.'}
             </p>
           </div>
@@ -65,7 +67,7 @@ export default function SettingsView({
           {!isConnected ? (
             <a
               href={getGoogleAuthStartUrl()}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#C65D2E] px-4 py-2 text-sm font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90"
             >
               <Mail className="h-4 w-4" />
               Connect Gmail
@@ -75,7 +77,7 @@ export default function SettingsView({
               type="button"
               onClick={handleDisconnect}
               disabled={disconnecting}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#333333] px-4 py-2 text-sm font-medium text-[#F5ECDD] hover:bg-[#333333]/90 disabled:opacity-60"
             >
               {disconnecting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -89,44 +91,44 @@ export default function SettingsView({
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-800/80 bg-[#0b1120] p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+        <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#333333]/75">
+            <ShieldCheck className="h-4 w-4 text-[#333333]" />
             Backend API
           </div>
-          <p className="mt-2 text-sm font-semibold text-white">
+          <p className="mt-2 text-sm font-semibold text-[#333333]">
             {healthData?.service || 'inboxpilot-backend'}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800/80 bg-[#0b1120] p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <Sparkles className="h-4 w-4 text-indigo-400" />
+        <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#333333]/75">
+            <Sparkles className="h-4 w-4 text-[#C65D2E]" />
             Gemini Model
           </div>
-          <p className="mt-2 text-sm font-semibold text-white">
+          <p className="mt-2 text-sm font-semibold text-[#333333]">
             {healthData?.aiModel || 'gemini-3.5-flash-lite'}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800/80 bg-[#0b1120] p-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <Database className="h-4 w-4 text-emerald-400" />
+        <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#333333]/75">
+            <Database className="h-4 w-4 text-[#333333]" />
             MongoDB Atlas
           </div>
-          <p className="mt-2 text-sm font-semibold text-white">
+          <p className="mt-2 text-sm font-semibold text-[#333333]">
             {healthData?.dbConnected ? 'Connected' : 'Disconnected'}
           </p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-6">
+      <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-white">Gemini AI Sandbox</h3>
-            <p className="text-xs text-slate-400">
+            <h3 className="text-base font-semibold text-[#333333]">Gemini AI Sandbox</h3>
+            <p className="text-xs text-[#333333]/75">
               Test classification, summarization, or reply drafting on custom email text.
             </p>
           </div>
-          <div className="flex gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 text-xs">
+          <div className="flex gap-1 rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-1 text-xs">
             {[
               { id: 'classify', label: 'Classify' },
               { id: 'summarize', label: 'Summarize' },
@@ -136,8 +138,10 @@ export default function SettingsView({
                 key={m.id}
                 type="button"
                 onClick={() => setTestMode(m.id)}
-                className={`rounded-lg px-3 py-1.5 font-medium ${
-                  testMode === m.id ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                  testMode === m.id
+                    ? 'bg-[#C65D2E] font-semibold text-[#F5ECDD]'
+                    : 'text-[#333333]/75 hover:bg-[#F5ECDD] hover:text-[#333333]'
                 }`}
               >
                 {m.label}

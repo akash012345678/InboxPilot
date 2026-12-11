@@ -150,10 +150,10 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
 
   if (!isConnected) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0b1120] p-12 text-center">
-        <CheckSquare className="mx-auto h-8 w-8 text-slate-500" />
-        <h3 className="mt-3 text-base font-semibold text-white">Approvals</h3>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="rounded-xl border border-dashed border-[#333333]/25 bg-[#F5ECDD] p-12 text-center">
+        <CheckSquare className="mx-auto h-8 w-8 text-[#C65D2E]" />
+        <h3 className="mt-3 text-base font-semibold text-[#333333]">Approvals</h3>
+        <p className="mt-1 text-sm text-[#333333]/70">
           Connect Gmail and generate reply drafts in My Inbox or Action Center to review and send them here.
         </p>
       </div>
@@ -162,14 +162,14 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-white">Reply Draft Approvals</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <h2 className="text-lg font-bold tracking-tight text-[#333333]">Reply Draft Approvals</h2>
+          <p className="mt-1 text-sm text-[#333333]/75">
             Review, edit, approve, or send AI-generated drafts. No email is ever sent without your explicit confirmation.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1 text-xs">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-1 text-xs">
           {[
             { id: 'draft', label: 'Pending' },
             { id: 'approved', label: 'Approved' },
@@ -181,10 +181,10 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
+              className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
                 filter === tab.id
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#C65D2E] font-semibold text-[#F5ECDD]'
+                  : 'text-[#333333]/75 hover:bg-[#F5ECDD] hover:text-[#333333]'
               }`}
             >
               {tab.label}
@@ -194,35 +194,35 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
       </div>
 
       {!hasSendScope && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#C65D2E]/50 bg-[#F5ECDD] px-4 py-3 text-xs font-medium text-[#333333]">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-[#C65D2E]" />
           <span>
-            Gmail send permission (`gmail.send`) is not yet granted on the current token. Disconnect and reconnect Gmail in Settings to enable sending.
+            Gmail send permission (gmail.send) is not yet granted on the current token. Disconnect and reconnect Gmail in Settings to enable sending.
           </span>
         </div>
       )}
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#C65D2E] bg-[#F5ECDD] px-4 py-3 text-sm font-medium text-[#333333]">
+          <AlertCircle className="h-4 w-4 shrink-0 text-[#C65D2E]" />
           <span>{error}</span>
         </div>
       )}
 
       {successNotice && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-4 py-3 text-sm font-medium text-[#333333]">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#333333]" />
           <span>{successNotice}</span>
         </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-800/80 bg-[#0b1120] p-12 text-sm text-slate-400">
-          <Loader2 className="h-4 w-4 animate-spin" />
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-12 text-sm text-[#333333]/70">
+          <Loader2 className="h-4 w-4 animate-spin text-[#C65D2E]" />
           Loading drafts...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0b1120] p-12 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-[#333333]/25 bg-[#F5ECDD] p-12 text-center text-sm text-[#333333]/70">
           No reply drafts in this view. Generate a reply draft from My Inbox or Action Center.
         </div>
       ) : (
@@ -235,44 +235,44 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
             return (
               <div
                 key={item._id}
-                className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5"
+                className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333]/12 pb-3">
                   <div>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-[#333333]/75">
                       To:{' '}
-                      <span className="font-medium text-slate-200">
+                      <span className="font-semibold text-[#333333]">
                         {item.resolvedRecipient?.toHeader || item.emailId?.from || 'Unknown recipient'}
                       </span>{' '}
                       {item.resolvedRecipient?.source === 'reply-to' && (
-                        <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] text-indigo-300">
+                        <span className="rounded border border-[#333333]/25 bg-[#F5ECDD] px-1.5 py-0.5 text-[10px] font-medium text-[#333333]">
                           Reply-To
                         </span>
                       )}{' '}
                       · Re:{' '}
-                      <span className="text-slate-300">
+                      <span className="font-medium text-[#333333]">
                         {item.emailId?.subject || 'Original Email'}
                       </span>
                     </p>
                     {item.resolvedRecipient?.blockedReason && item.status !== 'sent' && (
-                      <p className="mt-1 text-[11px] text-rose-300">
+                      <p className="mt-1 text-[11px] font-medium text-[#C65D2E]">
                         Send blocked: {item.resolvedRecipient.blockedReason}
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">
+                    <span className="rounded border border-[#333333]/15 bg-[#F5ECDD] px-2 py-0.5 text-[11px] font-medium text-[#333333]">
                       {item.tone}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ${
+                      className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold ring-1 ${
                         item.status === 'sent'
-                          ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
+                          ? 'bg-[#333333] text-[#F5ECDD] ring-[#333333]'
                           : item.status === 'approved'
-                            ? 'bg-indigo-500/15 text-indigo-300 ring-indigo-500/30'
+                            ? 'bg-[#F5ECDD] text-[#333333] ring-[#C65D2E]'
                             : item.status === 'discarded'
-                              ? 'bg-rose-500/15 text-rose-300 ring-rose-500/30'
-                              : 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
+                              ? 'bg-[#F5ECDD] text-[#333333]/65 ring-[#333333]/20'
+                              : 'bg-[#C65D2E] text-[#F5ECDD] ring-[#C65D2E]'
                       }`}
                     >
                       {item.status === 'sent'
@@ -292,27 +292,27 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                       type="text"
                       value={editSubject}
                       onChange={(e) => setEditSubject(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                      className="w-full rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-3 py-2 text-sm text-[#333333] focus:border-[#333333] focus:outline-none"
                     />
                     <textarea
                       rows={6}
                       value={editBody}
                       onChange={(e) => setEditBody(e.target.value)}
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-slate-200"
+                      className="w-full rounded-lg border border-[#333333]/20 bg-[#F5ECDD] p-3 text-sm text-[#333333] focus:border-[#333333] focus:outline-none"
                     />
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleSaveEdit(item._id)}
                         disabled={isSaving}
-                        className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                        className="rounded-lg bg-[#C65D2E] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90"
                       >
                         Save Changes
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3.5 py-2 text-xs font-medium text-[#333333] hover:bg-[#F5ECDD]"
                       >
                         Cancel
                       </button>
@@ -320,18 +320,18 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                   </div>
                 ) : (
                   <div className="mt-4 space-y-3">
-                    <p className="text-sm font-medium text-white">{item.subject}</p>
-                    <div className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-300">
+                    <p className="text-sm font-semibold text-[#333333]">{item.subject}</p>
+                    <div className="whitespace-pre-wrap rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4 text-sm leading-relaxed text-[#333333]">
                       {item.draft}
                     </div>
                     {item.status === 'sent' && item.sentMessageId && (
-                      <p className="text-xs text-emerald-300">
+                      <p className="text-xs font-medium text-[#333333]">
                         Sent via Gmail (Message ID: {item.sentMessageId}
                         {item.sentAt ? ` · ${new Date(item.sentAt).toLocaleString()}` : ''})
                       </p>
                     )}
                     {item.sendError && item.status !== 'sent' && (
-                      <p className="text-xs text-rose-300">Last send error: {item.sendError}</p>
+                      <p className="text-xs font-medium text-[#C65D2E]">Last send error: {item.sendError}</p>
                     )}
                     {item.status !== 'sent' && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -339,7 +339,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                           type="button"
                           onClick={() => startEdit(item)}
                           disabled={isSaving || isSending}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#333333] px-3 py-1.5 text-xs font-semibold text-[#F5ECDD] hover:bg-[#333333]/90 disabled:opacity-60"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                           Edit
@@ -355,7 +355,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                               isSending ||
                               Boolean(item.resolvedRecipient?.blockedReason)
                             }
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 py-1.5 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-50"
                           >
                             {isSending ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -376,7 +376,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                               isSending ||
                               Boolean(item.resolvedRecipient?.blockedReason)
                             }
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-3.5 py-1.5 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-50"
                           >
                             {isSending ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -391,9 +391,9 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                             type="button"
                             onClick={() => handleStatusChange(item._id, 'discarded')}
                             disabled={isSaving || isSending}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/25 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3 py-1.5 text-xs font-semibold text-[#333333] hover:bg-[#F5ECDD] disabled:opacity-60"
                           >
-                            <X className="h-3.5 w-3.5" />
+                            <X className="h-3.5 w-3.5 text-[#C65D2E]" />
                             Reject
                           </button>
                         )}
@@ -409,41 +409,41 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
 
       {confirmTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#333333]/55 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#0b1120] p-6 shadow-xl">
-            <h3 className="text-base font-semibold text-white">Confirm Email Send</h3>
-            <p className="mt-1 text-xs text-slate-400">
+          <div className="w-full max-w-lg rounded-xl border border-[#333333]/25 bg-[#F5ECDD] p-6 shadow-xl">
+            <h3 className="text-base font-semibold text-[#333333]">Confirm Email Send</h3>
+            <p className="mt-1 text-xs text-[#333333]/75">
               Verify the sending account, resolved recipient, and reply content before sending.
             </p>
-            <div className="mt-4 space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
-              <p className="text-slate-400">
+            <div className="mt-4 space-y-2 rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-3.5 text-xs">
+              <p className="text-[#333333]/75">
                 From (Connected Account):{' '}
-                <span className="font-medium text-slate-200">
+                <span className="font-semibold text-[#333333]">
                   {authStatus?.account?.emailAddress || 'Connected Gmail'}
                 </span>
               </p>
-              <p className="text-slate-400">
+              <p className="text-[#333333]/75">
                 To (Resolved Recipient):{' '}
-                <span className="font-medium text-emerald-300">
+                <span className="font-semibold text-[#333333]">
                   {confirmTarget.item.resolvedRecipient?.toHeader ||
                     confirmTarget.item.emailId?.from ||
                     'Unknown recipient'}
                 </span>
               </p>
-              <p className="text-slate-400">
+              <p className="text-[#333333]/75">
                 Original Subject:{' '}
-                <span className="text-slate-200">
+                <span className="text-[#333333]">
                   {confirmTarget.item.emailId?.subject || 'Original Email'}
                 </span>
               </p>
-              <p className="text-slate-400">
+              <p className="text-[#333333]/75">
                 Reply Subject:{' '}
-                <span className="font-medium text-white">{confirmTarget.item.subject}</span>
+                <span className="font-semibold text-[#333333]">{confirmTarget.item.subject}</span>
               </p>
-              <div className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800/80 bg-slate-900/70 p-2.5 text-xs text-slate-300">
+              <div className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-2.5 text-xs text-[#333333]">
                 {confirmTarget.item.draft}
               </div>
             </div>
@@ -452,7 +452,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                 type="button"
                 onClick={() => setConfirmTarget(null)}
                 disabled={Boolean(sendingId)}
-                className="rounded-xl border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-60"
+                className="rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3.5 py-2 text-xs font-medium text-[#333333] hover:bg-[#F5ECDD] disabled:opacity-60"
               >
                 Cancel
               </button>
@@ -463,7 +463,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                   Boolean(sendingId) ||
                   Boolean(confirmTarget.item.resolvedRecipient?.blockedReason)
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#C65D2E] px-4 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-50"
               >
                 {sendingId ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -479,30 +479,30 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
 
       {actions.length > 0 && (
         <div className="space-y-3 pt-2">
-          <h3 className="text-sm font-semibold text-white">Agent Actions Queue</h3>
+          <h3 className="text-sm font-semibold text-[#333333]">Agent Actions Queue</h3>
           {actions.map((act) => (
             <div
               key={act._id}
-              className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-4"
+              className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-medium text-white">
+                  <p className="text-sm font-semibold text-[#333333]">
                     {act.actionType} ·{' '}
-                    <span className="text-slate-400">
+                    <span className="font-normal text-[#333333]/75">
                       {act.emailId?.subject || 'Email'}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-xs text-slate-400">{act.description}</p>
+                  <p className="mt-0.5 text-xs text-[#333333]/75">{act.description}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
+                  <span className="rounded border border-[#333333]/15 bg-[#F5ECDD] px-2 py-0.5 text-[#333333]">
                     Risk: {act.riskLevel}
                   </span>
-                  <span className="rounded bg-indigo-500/15 px-2 py-0.5 text-indigo-200">
+                  <span className="rounded border border-[#333333]/25 bg-[#F5ECDD] px-2 py-0.5 font-medium text-[#333333]">
                     Approval: {act.approvalStatus}
                   </span>
-                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-200">
+                  <span className="rounded bg-[#C65D2E] px-2 py-0.5 font-semibold text-[#F5ECDD]">
                     Execution: {act.executionStatus}
                   </span>
                 </div>
@@ -513,7 +513,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                     type="button"
                     onClick={() => handleActionDecision(act._id, true)}
                     disabled={savingId === act._id}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600/90 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#C65D2E] px-3 py-1.5 text-xs font-semibold text-[#F5ECDD] hover:bg-[#C65D2E]/90 disabled:opacity-60"
                   >
                     <Check className="h-3.5 w-3.5" />
                     Approve
@@ -522,9 +522,9 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                     type="button"
                     onClick={() => handleActionDecision(act._id, false)}
                     disabled={savingId === act._id}
-                    className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/25 disabled:opacity-60"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3 py-1.5 text-xs font-semibold text-[#333333] hover:bg-[#F5ECDD] disabled:opacity-60"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5 text-[#C65D2E]" />
                     Reject
                   </button>
                 </div>

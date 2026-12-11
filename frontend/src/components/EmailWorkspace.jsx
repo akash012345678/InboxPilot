@@ -18,9 +18,9 @@ import {
 const TONES = ['Professional', 'Friendly', 'Formal', 'Concise'];
 
 const PRIORITY_STYLES = {
-  High: 'border-rose-500/30 bg-rose-500/15 text-rose-300',
-  Medium: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
-  Low: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+  High: 'border-[#C65D2E] bg-[#C65D2E] text-[#F5ECDD]',
+  Medium: 'border-[#333333]/25 bg-[#F5ECDD] text-[#333333]',
+  Low: 'border-[#333333]/15 bg-[#F5ECDD] text-[#333333]/75',
 };
 
 /**
@@ -99,12 +99,12 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
     <div className="grid gap-6 lg:grid-cols-12">
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl border border-slate-800/80 bg-slate-900/70 p-6 lg:col-span-6"
+        className="space-y-4 rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 lg:col-span-6"
       >
         <div>
           <label
             htmlFor="email-subject"
-            className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+            className="block text-xs font-semibold uppercase tracking-wider text-[#333333]/80"
           >
             Email Subject
           </label>
@@ -115,14 +115,14 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
             onChange={(e) => onSubjectChange(e.target.value)}
             placeholder="e.g. Interview Invitation — Senior Frontend Engineer"
             maxLength={300}
-            className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="mt-2 w-full rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-4 py-2.5 text-sm text-[#333333] placeholder-[#333333]/45 focus:border-[#333333] focus:outline-none focus:ring-1 focus:ring-[#333333]"
           />
         </div>
 
         <div>
           <label
             htmlFor="email-body"
-            className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+            className="block text-xs font-semibold uppercase tracking-wider text-[#333333]/80"
           >
             Email Body
           </label>
@@ -133,7 +133,7 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
             onChange={(e) => onBodyChange(e.target.value)}
             placeholder="Paste the email content here..."
             maxLength={20000}
-            className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="mt-2 w-full rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-4 py-3 text-sm text-[#333333] placeholder-[#333333]/45 focus:border-[#333333] focus:outline-none focus:ring-1 focus:ring-[#333333]"
           />
         </div>
 
@@ -141,7 +141,7 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
           <div>
             <label
               htmlFor="reply-tone"
-              className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#333333]/80"
             >
               Reply Tone
             </label>
@@ -153,8 +153,8 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
                   onClick={() => setTone(option)}
                   className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                     tone === option
-                      ? 'border-indigo-500 bg-indigo-500/20 text-indigo-300'
-                      : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      ? 'border-[#C65D2E] bg-[#C65D2E] font-semibold text-[#F5ECDD]'
+                      : 'border-[#333333]/20 bg-[#F5ECDD] text-[#333333] hover:border-[#333333]'
                   }`}
                 >
                   {option}
@@ -167,9 +167,9 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-300"
+            className="flex items-start gap-2.5 rounded-lg border border-[#C65D2E] bg-[#F5ECDD] p-3.5 text-xs font-medium text-[#333333]"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C65D2E]" />
             <span>{error}</span>
           </div>
         )}
@@ -177,7 +177,7 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#C65D2E] px-4 py-2.5 text-sm font-semibold text-[#F5ECDD] transition-colors hover:bg-[#C65D2E]/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -193,7 +193,7 @@ export default function EmailWorkspace({ mode, subject, body, onSubjectChange, o
         </button>
       </form>
 
-      <div className="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-6 lg:col-span-6">
+      <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 lg:col-span-6">
         {mode === 'classify' && <ClassificationResultPanel result={classifyResult} />}
         {mode === 'summarize' && <SummaryResultPanel result={summaryResult} />}
         {mode === 'reply' && (
@@ -221,11 +221,11 @@ function ClassificationResultPanel({ result }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
-        <h3 className="text-sm font-semibold text-white">Classification Result</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333]/12 pb-4">
+        <h3 className="text-sm font-semibold text-[#333333]">Classification Result</h3>
         <span
-          className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-            PRIORITY_STYLES[result.priority] || 'border-slate-700 bg-slate-800 text-slate-300'
+          className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
+            PRIORITY_STYLES[result.priority] || 'border-[#333333]/20 bg-[#F5ECDD] text-[#333333]'
           }`}
         >
           {result.priority} Priority
@@ -241,11 +241,11 @@ function ClassificationResultPanel({ result }) {
         />
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+      <div className="rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#333333]/75">
           Reasoning
         </p>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-200">{result.reason}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#333333]">{result.reason}</p>
       </div>
     </div>
   );
@@ -264,15 +264,15 @@ function SummaryResultPanel({ result }) {
 
   return (
     <div className="space-y-4">
-      <h3 className="border-b border-slate-800 pb-3 text-sm font-semibold text-white">
+      <h3 className="border-b border-[#333333]/12 pb-3 text-sm font-semibold text-[#333333]">
         Structured Summary
       </h3>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+      <div className="rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#333333]/75">
           Short Summary
         </p>
-        <p className="mt-1.5 text-sm leading-relaxed text-slate-200">{result.summary}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#333333]">{result.summary}</p>
       </div>
 
       <BulletSection title="Important Points" items={result.importantPoints} />
@@ -295,20 +295,20 @@ function ReplyResultPanel({ result, copied, onCopy }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333]/12 pb-3">
         <div>
-          <h3 className="text-sm font-semibold text-white">Generated Draft</h3>
-          <p className="text-xs text-slate-400">Tone: {result.tone}</p>
+          <h3 className="text-sm font-semibold text-[#333333]">Generated Draft</h3>
+          <p className="text-xs text-[#333333]/75">Tone: {result.tone}</p>
         </div>
 
         <button
           type="button"
           onClick={onCopy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#333333] px-3 py-1.5 text-xs font-medium text-[#F5ECDD] hover:bg-[#333333]/90"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
+              <Check className="h-3.5 w-3.5 text-[#C65D2E]" />
               <span>Copied</span>
             </>
           ) : (
@@ -320,14 +320,14 @@ function ReplyResultPanel({ result, copied, onCopy }) {
         </button>
       </div>
 
-      <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-        <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+      <div className="flex items-center gap-2 rounded-lg border border-[#C65D2E]/45 bg-[#F5ECDD] px-3 py-2 text-xs font-medium text-[#333333]">
+        <ShieldAlert className="h-4 w-4 shrink-0 text-[#C65D2E]" />
         <span>Draft only — InboxPilot never sends emails automatically.</span>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-        <p className="text-xs font-medium text-slate-400">Subject: {result.subject}</p>
-        <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-200">
+      <div className="rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4">
+        <p className="text-xs font-semibold text-[#333333]/75">Subject: {result.subject}</p>
+        <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-relaxed text-[#333333]">
           {result.draft}
         </pre>
       </div>
@@ -337,11 +337,11 @@ function ReplyResultPanel({ result, copied, onCopy }) {
 
 function MetricBox({ label, value }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+    <div className="rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-3.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#333333]/75">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-white">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-[#333333]">{value}</p>
     </div>
   );
 }
@@ -349,14 +349,14 @@ function MetricBox({ label, value }) {
 function BulletSection({ title, items }) {
   const list = Array.isArray(items) ? items : [];
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-      <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+    <div className="rounded-lg border border-[#333333]/12 bg-[#F5ECDD] p-4">
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#333333]/75">
         {title}
       </p>
       {list.length === 0 ? (
-        <p className="mt-1.5 text-xs text-slate-500">None identified.</p>
+        <p className="mt-1.5 text-xs text-[#333333]/55">None identified.</p>
       ) : (
-        <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-slate-200">
+        <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-[#333333]">
           {list.map((item, idx) => (
             <li key={idx}>{item}</li>
           ))}
@@ -369,11 +369,11 @@ function BulletSection({ title, items }) {
 function EmptyResult({ icon: Icon, title, description }) {
   return (
     <div className="flex h-full min-h-[280px] flex-col items-center justify-center text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800/80 text-slate-300">
+      <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#333333]/20 bg-[#F5ECDD] text-[#333333]">
         <Icon className="h-6 w-6" />
       </div>
-      <h3 className="mt-4 text-base font-semibold text-white">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm text-slate-400">{description}</p>
+      <h3 className="mt-4 text-base font-semibold text-[#333333]">{title}</h3>
+      <p className="mt-2 max-w-sm text-sm text-[#333333]/75">{description}</p>
     </div>
   );
 }

@@ -77,80 +77,94 @@ export default function OverviewView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/30">
-              <Bot className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-lg font-semibold text-white">
-                  InboxPilot Control Center
-                </h2>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ${
-                    isOnline
-                      ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30'
-                      : healthStatus === 'checking'
-                        ? 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
-                        : 'bg-rose-500/15 text-rose-300 ring-rose-500/30'
-                  }`}
-                >
-                  {isOnline ? 'API Online' : healthStatus === 'checking' ? 'Checking' : 'API Offline'}
-                </span>
-                <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300 ring-1 ring-slate-700">
-                  Automation: Manual (Not Started)
-                </span>
+      <section className="overflow-hidden rounded-xl border border-[#333333]/20 border-t-4 border-t-[#C65D2E] bg-[#F5ECDD] text-[#333333]">
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#C65D2E] text-[#F5ECDD]">
+                <Bot className="h-6 w-6" />
               </div>
-              <p className="mt-1 text-sm text-slate-400">
-                {gmailConnected
-                  ? `Connected to ${gmailEmail} · Last sync: ${formatDateTime(lastSyncedAt)}`
-                  : 'Connect your testing Gmail account to start autonomous understanding and triage.'}
-              </p>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#333333]/20 bg-[#F5ECDD] px-2.5 py-0.5 text-xs font-semibold text-[#333333]">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        isOnline ? 'bg-[#C65D2E]' : 'bg-[#333333]/50'
+                      }`}
+                    />
+                    {isOnline ? 'API Online' : healthStatus === 'checking' ? 'Checking API' : 'API Offline'}
+                  </span>
+                  <span className="rounded-md border border-[#333333]/20 bg-[#F5ECDD] px-2.5 py-0.5 text-xs font-medium text-[#333333]/80">
+                    Automation: Manual (Not Started)
+                  </span>
+                </div>
+                <h2 className="mt-3 text-2xl font-bold tracking-tight text-[#333333] sm:text-3xl">
+                  InboxPilot Command Centre
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#333333]/80">
+                  {gmailConnected
+                    ? `Connected to ${gmailEmail} · Last sync: ${formatDateTime(lastSyncedAt)}`
+                    : 'Connect your testing Gmail account to start autonomous understanding, triage, and approval workflows.'}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {gmailConnected ? (
-              <>
-                <button
-                  type="button"
-                  onClick={onSync}
-                  disabled={syncing}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+            <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
+              {gmailConnected ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onSync}
+                    disabled={syncing}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C65D2E] px-5 text-sm font-semibold text-[#F5ECDD] transition-colors hover:bg-[#C65D2E]/90 disabled:opacity-60"
+                  >
+                    {syncing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
+                    {syncing ? 'Syncing Inbox...' : 'Sync Inbox'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('my-inbox')}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#333333]/25 bg-[#333333] px-4 text-sm font-semibold text-[#F5ECDD] transition-colors hover:bg-[#333333]/90"
+                  >
+                    Open My Inbox
+                    <ArrowRight className="h-4 w-4 text-[#C65D2E]" />
+                  </button>
+                </>
+              ) : (
+                <a
+                  href={getGoogleAuthStartUrl()}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C65D2E] px-5 text-sm font-semibold text-[#F5ECDD] transition-colors hover:bg-[#C65D2E]/90"
                 >
-                  {syncing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
-                  {syncing ? 'Syncing Inbox...' : 'Sync Inbox'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('my-inbox')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800"
-                >
-                  Open My Inbox
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </>
-            ) : (
-              <a
-                href={getGoogleAuthStartUrl()}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
-              >
-                <Mail className="h-4 w-4" />
-                Connect Gmail
-              </a>
-            )}
+                  <Mail className="h-4 w-4" />
+                  Connect Gmail
+                </a>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#333333]/15 bg-[#333333]/[0.03] px-6 py-3 text-xs text-[#333333]/80 sm:px-8">
+          <div className="flex flex-wrap items-center gap-4">
+            <span>Model: {healthData?.aiConfigured ? healthData.aiModel : 'Not Configured'}</span>
+            <span className="hidden sm:inline">·</span>
+            <span>Safety: Human approval required before sending</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('action-center')}
+            className="inline-flex items-center gap-1 font-semibold text-[#C65D2E] transition-colors hover:text-[#333333]"
+          >
+            Review Action Queue
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </section>
 
       {overviewError && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-lg border border-[#C65D2E] bg-[#C65D2E]/10 px-4 py-3 text-sm font-medium text-[#333333]">
           {overviewError}
         </div>
       )}
@@ -160,31 +174,31 @@ export default function OverviewView({
           label="Total Emails Received"
           value={overviewLoading ? '...' : metrics.totalEmails}
           icon={Mail}
-          accent="indigo"
+          accent="lavender"
         />
         <MetricCard
           label="Emails Analyzed"
           value={overviewLoading ? '...' : metrics.emailsAnalyzedCount}
           icon={Sparkles}
-          accent="emerald"
+          accent="lavender"
         />
         <MetricCard
           label="Pending Analysis"
           value={overviewLoading ? '...' : metrics.pendingAnalysisCount}
           icon={Activity}
-          accent="amber"
+          accent="silver"
         />
         <MetricCard
           label="Attention Required"
           value={overviewLoading ? '...' : metrics.attentionRequiredCount}
           icon={AlertTriangle}
-          accent="rose"
+          accent="mocha"
         />
         <MetricCard
           label="Drafts Awaiting Approval"
           value={overviewLoading ? '...' : metrics.draftsAwaitingApprovalCount}
           icon={FileText}
-          accent="amber"
+          accent="mocha"
         />
         <MetricCard
           label="Drafts Approved"
@@ -192,23 +206,23 @@ export default function OverviewView({
           subtitle={
             overviewLoading
               ? ''
-              : `${metrics.draftsApprovedDistinctEmails || 0} distinct email(s) · Not sent`
+              : `${metrics.draftsApprovedDistinctEmails || 0} distinct email(s) · Ready to send`
           }
           icon={CheckCircle2}
-          accent="indigo"
+          accent="lavender"
         />
         <MetricCard
           label="Actions Executed"
           value={overviewLoading ? '...' : metrics.actionsExecutedCount}
-          subtitle="Sent / applied actions"
+          subtitle="Internal & sent actions"
           icon={ShieldCheck}
-          accent="emerald"
+          accent="lavender"
         />
         <MetricCard
           label="Upcoming Follow-ups"
           value={overviewLoading ? '...' : metrics.upcomingFollowupsCount}
           icon={CalendarClock}
-          accent="indigo"
+          accent="silver"
         />
       </div>
 
@@ -240,75 +254,81 @@ export default function OverviewView({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5 lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-slate-800/80 pb-3.5">
+        <section className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 lg:col-span-7">
+          <div className="flex items-center justify-between border-b border-[#333333]/15 pb-4">
             <div>
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-base font-bold text-[#333333]">
                 Your Attention Required
               </h3>
-              <p className="mt-0.5 text-xs text-slate-400">
-                High-priority messages or emails expecting a human response.
+              <p className="mt-0.5 text-xs text-[#333333]/75">
+                Urgent emails needing human review, confirmation, or reply drafting.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('action-center')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-3 py-1.5 text-xs font-semibold text-[#333333] transition-colors hover:border-[#C65D2E] hover:text-[#C65D2E]"
             >
               Action Center
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 text-[#C65D2E]" />
             </button>
           </div>
 
           {!gmailConnected ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-12 text-center text-sm text-[#333333]/70">
               Connect Gmail in Settings or above to identify emails requiring your attention.
             </div>
           ) : overviewLoading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#333333]/70">
+              <Loader2 className="h-4 w-4 animate-spin text-[#C65D2E]" />
               Loading attention queue...
             </div>
           ) : attentionEmails.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-12 text-center text-sm text-[#333333]/70">
               No urgent or reply-pending emails found right now.
             </div>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-800/70">
+            <ul className="mt-4 space-y-2.5">
               {attentionEmails.map((email) => (
                 <li key={email._id}>
                   <button
                     type="button"
                     onClick={() => onOpenEmail(email._id)}
-                    className="flex w-full items-start justify-between gap-3 py-3 text-left transition-colors hover:bg-slate-900/60"
+                    className={`flex w-full items-start justify-between gap-3 rounded-lg border border-[#333333]/15 border-l-4 bg-[#F5ECDD] p-3.5 text-left transition-colors hover:bg-[#333333]/[0.03] ${
+                      email.priority === 'High' || email.requiresReply
+                        ? 'border-l-[#C65D2E]'
+                        : 'border-l-[#333333]/35'
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         {!email.isRead && (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-400" />
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#C65D2E]" />
                         )}
-                        <p className="truncate text-sm font-medium text-white">
+                        <p className="truncate text-sm font-semibold text-[#333333]">
                           {email.subject}
                         </p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-400">{email.from}</p>
+                      <p className="mt-1 truncate text-xs font-medium text-[#333333]/80">
+                        {email.from}
+                      </p>
                       {email.classificationReason && (
-                        <p className="mt-1 line-clamp-1 text-xs text-slate-500">
+                        <p className="mt-1.5 line-clamp-1 text-xs text-[#333333]/70">
                           {email.classificationReason}
                         </p>
                       )}
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ${
+                        className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${
                           email.priority === 'High'
-                            ? 'bg-rose-500/15 text-rose-300 ring-rose-500/30'
-                            : 'bg-amber-500/15 text-amber-300 ring-amber-500/30'
+                            ? 'bg-[#C65D2E] text-[#F5ECDD]'
+                            : 'border border-[#333333]/20 bg-[#F5ECDD] text-[#333333]'
                         }`}
                       >
                         {email.priority}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs font-medium text-[#333333]/75">
                         {email.requiresReply ? 'Reply needed' : email.category}
                       </span>
                     </div>
@@ -319,65 +339,62 @@ export default function OverviewView({
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-800/80 bg-[#0b1120] p-5 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-800/80 pb-3.5">
+        <section className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-6 lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-[#333333]/15 pb-4">
             <div>
-              <h3 className="text-sm font-semibold text-white">Agent Activity</h3>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Recent autonomous operations recorded in MongoDB.
+              <h3 className="text-base font-bold text-[#333333]">Agent Activity</h3>
+              <p className="mt-0.5 text-xs text-[#333333]/75">
+                Recent operations recorded in MongoDB.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('agent-activity')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-400 hover:text-indigo-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-3 py-1.5 text-xs font-semibold text-[#333333] transition-colors hover:border-[#C65D2E] hover:text-[#C65D2E]"
             >
               View all
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 text-[#C65D2E]" />
             </button>
           </div>
 
           {!gmailConnected ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-12 text-center text-sm text-[#333333]/70">
               Activity logs will appear once Gmail is connected and synchronized.
             </div>
           ) : overviewLoading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-[#333333]/70">
+              <Loader2 className="h-4 w-4 animate-spin text-[#C65D2E]" />
               Loading recent activity...
             </div>
           ) : recentActivity.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-400">
+            <div className="py-12 text-center text-sm text-[#333333]/70">
               No agent activity recorded yet.
             </div>
           ) : (
-            <ul className="mt-3 space-y-3">
+            <ol className="relative mt-5 ml-3 space-y-4 border-l-2 border-[#333333]/20 pl-5">
               {recentActivity.map((log) => (
-                <li
-                  key={log._id}
-                  className="flex items-start gap-3 rounded-xl border border-slate-800/60 bg-slate-950/50 p-3"
-                >
-                  <Activity
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      log.status === 'success' ? 'text-emerald-400' : 'text-rose-400'
+                <li key={log._id} className="relative">
+                  <span
+                    className={`absolute -left-[27px] top-1.5 flex h-3 w-3 rounded-full ring-4 ring-[#F5ECDD] ${
+                      log.status === 'success' ? 'bg-[#333333]' : 'bg-[#C65D2E]'
                     }`}
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-200">
+                      <span className="text-xs font-semibold text-[#333333]">
                         {formatActionLabel(log.action)}
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[11px] font-medium text-[#333333]/65">
                         {formatDateTime(log.executedAt)}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-slate-400">
+                    <p className="mt-1 truncate text-xs text-[#333333]/80">
                       {log.emailId?.subject || log.details}
                     </p>
                   </div>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
         </section>
       </div>
@@ -387,39 +404,46 @@ export default function OverviewView({
 
 function MetricCard({ label, value, subtitle = '', icon: Icon, accent }) {
   const accentStyles = {
-    indigo: 'bg-indigo-500/15 text-indigo-400 ring-indigo-500/30',
-    emerald: 'bg-emerald-500/15 text-emerald-400 ring-emerald-500/30',
-    amber: 'bg-amber-500/15 text-amber-400 ring-amber-500/30',
-    rose: 'bg-rose-500/15 text-rose-400 ring-rose-500/30',
-  }[accent || 'indigo'];
+    lavender: 'bg-[#333333]/10 text-[#333333] ring-[#333333]/15',
+    mocha: 'bg-[#C65D2E] text-[#F5ECDD] ring-[#C65D2E]',
+    silver: 'bg-[#333333] text-[#F5ECDD] ring-[#333333]',
+  }[accent || 'lavender'];
 
   return (
-    <div className="rounded-xl border border-slate-800/80 bg-[#0b1120] p-4 transition-colors hover:border-slate-700/80">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-slate-400">{label}</span>
-        <div className={`flex h-7 w-7 items-center justify-center rounded-lg ring-1 ${accentStyles}`}>
-          <Icon className="h-3.5 w-3.5" />
+    <div className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-5 transition-colors hover:border-[#C65D2E]/60">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[#333333]/75">
+          {label}
+        </span>
+        <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ${accentStyles}`}>
+          <Icon className="h-4 w-4" />
         </div>
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-white">{value}</p>
-      {subtitle && <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>}
+      <p className="mt-3.5 text-3xl font-bold tracking-tight tabular-nums text-[#333333]">
+        {value}
+      </p>
+      {subtitle && <p className="mt-1.5 text-xs text-[#333333]/70">{subtitle}</p>}
     </div>
   );
 }
 
 function InfraPill({ icon: Icon, label, value, ok }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#0b1120] px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Icon className="h-4 w-4 shrink-0 text-slate-400" />
+    <div className="flex items-center justify-between rounded-xl border border-[#333333]/15 bg-[#F5ECDD] px-4 py-3.5">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#333333]/10 text-[#333333]">
+          <Icon className="h-4 w-4" />
+        </div>
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-wider text-slate-500">{label}</p>
-          <p className="truncate text-xs font-medium text-slate-200">{value}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#333333]/65">
+            {label}
+          </p>
+          <p className="truncate text-xs font-semibold text-[#333333]">{value}</p>
         </div>
       </div>
       <span
-        className={`ml-2 h-2 w-2 shrink-0 rounded-full ${
-          ok ? 'bg-emerald-400' : 'bg-slate-600'
+        className={`ml-2 h-2.5 w-2.5 shrink-0 rounded-full ${
+          ok ? 'bg-[#333333]' : 'bg-[#C65D2E]'
         }`}
       />
     </div>
