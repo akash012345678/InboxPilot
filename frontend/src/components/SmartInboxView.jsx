@@ -568,32 +568,71 @@ export default function SmartInboxView({
                       {summaryLoading ? 'Summarizing...' : 'Summarize & Save'}
                     </button>
 
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={replyTone}
-                        onChange={(e) => setReplyTone(e.target.value)}
-                        className="rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-2.5 py-2 text-xs font-medium text-[#333333] focus:border-[#333333] focus:outline-none"
-                      >
-                        {TONES.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleGenerateDraft}
-                        disabled={draftLoading}
-                        className="inline-flex items-center gap-2 rounded-lg bg-[#333333] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#333333]/90 disabled:opacity-60"
-                      >
-                        {draftLoading ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5ECDD]" />
-                        ) : (
-                          <Reply className="h-3.5 w-3.5 text-[#C65D2E]" />
-                        )}
-                        {draftLoading ? 'Drafting...' : 'Generate Reply Draft'}
-                      </button>
-                    </div>
+                    {(() => {
+                      const drafts = selectedDetail.drafts || [];
+                      const hasSentReply =
+                        Boolean(selectedDetail.email.replySent) ||
+                        drafts.some((d) => d.status === 'sent');
+                      const hasPendingDraft =
+                        !hasSentReply &&
+                        drafts.some(
+                          (d) =>
+                            d.status === 'pending_approval' ||
+                            d.status === 'draft' ||
+                            d.status === 'approved'
+                        );
+
+                      if (hasSentReply) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333]/25 bg-[#F5ECDD] px-3.5 py-2 text-xs font-semibold text-[#333333]">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C65D2E]" />
+                            Reply Sent
+                          </span>
+                        );
+                      }
+
+                      if (selectedDetail.email.requiresReply !== true) {
+                        return null;
+                      }
+
+                      if (hasPendingDraft) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#C65D2E]/40 bg-[#C65D2E]/10 px-3.5 py-2 text-xs font-semibold text-[#333333]">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C65D2E]" />
+                            Draft Pending in Approvals
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={replyTone}
+                            onChange={(e) => setReplyTone(e.target.value)}
+                            className="rounded-lg border border-[#333333]/20 bg-[#F5ECDD] px-2.5 py-2 text-xs font-medium text-[#333333] focus:border-[#333333] focus:outline-none"
+                          >
+                            {TONES.map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleGenerateDraft}
+                            disabled={draftLoading}
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#333333] px-3.5 py-2 text-xs font-semibold text-[#F5ECDD] hover:bg-[#333333]/90 disabled:opacity-60"
+                          >
+                            {draftLoading ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5ECDD]" />
+                            ) : (
+                              <Reply className="h-3.5 w-3.5 text-[#C65D2E]" />
+                            )}
+                            {draftLoading ? 'Drafting...' : 'Generate Reply Draft'}
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {selectedDetail.summary && (

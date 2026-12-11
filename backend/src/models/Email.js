@@ -56,6 +56,19 @@ const emailSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    replySent: {
+      type: Boolean,
+      default: false,
+    },
+    replySentAt: {
+      type: Date,
+      default: null,
+    },
+    lastSentMessageId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     sentiment: {
       type: String,
       default: 'Neutral',

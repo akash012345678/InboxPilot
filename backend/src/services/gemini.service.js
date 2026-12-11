@@ -277,11 +277,23 @@ export async function summarizeEmail({
   return generateStructuredJson(prompt, schema);
 }
 
-function sanitizeReplyPlaceholders(draftText = '', senderName = '') {
+export function sanitizeReplyPlaceholders(draftText = '', senderName = '') {
   const cleanName = String(senderName || '').trim();
-  const placeholderRegex = /\[(?:Your Name|Sender Name|Your Full Name|Your Signature|Name)\]/gi;
+  const placeholderRegex =
+    /(?:\[|\{\{|<)\s*(?:Insert\s+)?(?:Your(?:\s+Full)?\s+Name|Sender(?:'s)?\s+Name|Account\s+Owner\s+Name|Your\s+Signature|Name)(?:\s+Here)?\s*(?:\]|\}\}|>)/gi;
   let cleaned = String(draftText || '').replace(placeholderRegex, cleanName);
   cleaned = cleaned.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  // If a sender display name is available and the draft ends with a bare closing, append it
+  if (
+    cleanName &&
+    /(?:Best regards|Kind regards|Warm regards|Regards|Sincerely|Thanks|Thank you),?\s*$/i.test(
+      cleaned
+    )
+  ) {
+    cleaned = `${cleaned}\n${cleanName}`;
+  }
+
   return cleaned;
 }
 

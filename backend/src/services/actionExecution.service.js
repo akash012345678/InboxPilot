@@ -49,10 +49,31 @@ const ACTION_REGISTRY = {
   },
 
   async create_reply_draft({ email, decision }) {
+    if (email.requiresReply !== true) {
+      return {
+        skipped: true,
+        reason: 'Email does not require a reply (requiresReply is false).',
+      };
+    }
+
+    const existingSent = await ReplyDraft.findOne({
+      emailId: email._id,
+      status: 'sent',
+    }).lean();
+
+    if (existingSent || email.replySent === true) {
+      return {
+        draftId: existingSent ? String(existingSent._id) : null,
+        alreadySent: true,
+      };
+    }
+
     const existingDraft = await ReplyDraft.findOne({
       emailId: email._id,
-      status: { $in: ['draft', 'approved'] },
-    }).lean();
+      status: { $in: ['pending_approval', 'draft', 'approved'] },
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
     if (existingDraft) {
       return {
@@ -72,12 +93,17 @@ const ACTION_REGISTRY = {
 
     const saved = await ReplyDraft.create({
       emailId: email._id,
+      recipient: email.replyTo || email.from || '',
       subject: aiReply.subject || `Re: ${email.subject}`,
       tone: aiReply.tone || 'Professional',
       draft: aiReply.draft,
-      status: 'draft',
+      status: 'pending_approval',
       model: env.geminiModel,
     });
+
+    if (!saved?._id) {
+      throw new Error('Failed to persist ReplyDraft in MongoDB');
+    }
 
     return {
       draftId: String(saved._id),

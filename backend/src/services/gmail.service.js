@@ -596,7 +596,8 @@ export async function reprocessUnclassifiedEmails(limit = 25) {
 export async function createEmailReplyDraft(
   id,
   tone = 'Professional',
-  connectedAccount = null
+  connectedAccount = null,
+  replyGeneratorOverride = null
 ) {
   const query = mongoose.Types.ObjectId.isValid(id)
     ? { _id: id }
@@ -609,9 +610,30 @@ export async function createEmailReplyDraft(
     throw err;
   }
 
+  if (email.requiresReply !== true) {
+    const err = new Error(
+      'Reply draft cannot be created because this email does not require a reply (requiresReply is false).'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const existingSent = await ReplyDraft.findOne({
+    emailId: email._id,
+    status: 'sent',
+  })
+    .sort({ sentAt: -1, createdAt: -1 })
+    .lean();
+
+  if (existingSent || email.replySent === true) {
+    const err = new Error('A reply has already been sent for this email.');
+    err.statusCode = 409;
+    throw err;
+  }
+
   const existingPending = await ReplyDraft.findOne({
     emailId: email._id,
-    status: 'draft',
+    status: { $in: ['pending_approval', 'draft', 'approved'] },
   })
     .sort({ createdAt: -1 })
     .lean();
@@ -620,13 +642,27 @@ export async function createEmailReplyDraft(
     return { draft: existingPending, reusedExisting: true };
   }
 
-  const senderName = await getActiveAccountDisplayName(connectedAccount);
+  const senderName =
+    connectedAccount?.displayName || (await getActiveAccountDisplayName(connectedAccount));
+  const generateFn = replyGeneratorOverride || generateReply;
+
+  let resolvedRecipientHeader = email.replyTo || email.from || '';
+  try {
+    const resolved = resolveReplyRecipient(
+      email,
+      connectedAccount?.emailAddress || '',
+      { allowSelfReply: true }
+    );
+    resolvedRecipientHeader = resolved.toHeader;
+  } catch {
+    // Keep fallback header when recipient validation runs at send time
+  }
 
   let aiReply;
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      aiReply = await generateReply({
+      aiReply = await generateFn({
         subject: email.subject,
         body: email.body.slice(0, 8000),
         tone,
@@ -645,10 +681,13 @@ export async function createEmailReplyDraft(
 
   const saved = await ReplyDraft.create({
     emailId: email._id,
+    connectedAccountId: connectedAccount?._id || null,
+    connectedAccountEmail: connectedAccount?.emailAddress || '',
+    recipient: resolvedRecipientHeader,
     subject: aiReply.subject || `Re: ${email.subject}`,
     tone: aiReply.tone || tone,
     draft: aiReply.draft,
-    status: 'draft',
+    status: 'pending_approval',
     model: env.geminiModel,
   });
 
@@ -690,7 +729,7 @@ export async function getAgentOverviewData() {
         { classificationReason: { $exists: false } },
       ],
     }),
-    ReplyDraft.countDocuments({ status: 'draft' }),
+    ReplyDraft.countDocuments({ status: { $in: ['pending_approval', 'draft'] } }),
     AgentAction.countDocuments({ approvalStatus: 'pending_approval' }),
     ReplyDraft.countDocuments({ status: 'approved' }),
     ReplyDraft.distinct('emailId', { status: 'approved' }),
@@ -704,10 +743,11 @@ export async function getAgentOverviewData() {
       .lean(),
   ]);
 
-  const attentionItems = actionCenterResult.items.filter((item) =>
-    ['reply_required', 'deadline_tracking', 'information_review', 'document_or_information_request'].includes(
-      item.actionType
-    )
+  const attentionItems = actionCenterResult.items.filter(
+    (item) =>
+      ['reply_required', 'deadline_tracking', 'information_review', 'document_or_information_request'].includes(
+        item.actionType
+      ) && !(item.actionType === 'reply_required' && item.hasSentReply)
   );
 
   return {
@@ -778,7 +818,7 @@ export async function updateReplyDraftStatus(draftId, { status, draft, subject }
     throw err;
   }
 
-  const allowedStatuses = ['draft', 'approved', 'discarded'];
+  const allowedStatuses = ['pending_approval', 'draft', 'approved', 'discarded'];
   if (status && !allowedStatuses.includes(status)) {
     const err = new Error('Invalid draft status');
     err.statusCode = 400;
@@ -881,7 +921,7 @@ export async function sendReplyDraft(
     return { draft: populated, deduplicated: true };
   }
 
-  if (existing.status === 'draft' && !approveIfPending) {
+  if ((existing.status === 'draft' || existing.status === 'pending_approval') && !approveIfPending) {
     const err = new Error('Pending drafts must be explicitly approved before sending.');
     err.statusCode = 403;
     throw err;
@@ -898,7 +938,7 @@ export async function sendReplyDraft(
   const connectedEmailForCheck = connectedAccount?.emailAddress || '';
   const preResolved = resolveReplyRecipient(email, connectedEmailForCheck, { allowSelfReply });
 
-  if (existing.status === 'draft' && approveIfPending) {
+  if ((existing.status === 'draft' || existing.status === 'pending_approval') && approveIfPending) {
     existing.status = 'approved';
     existing.approvedAt = new Date();
     await existing.save();
@@ -985,6 +1025,48 @@ export async function sendReplyDraft(
     locked.sendError = '';
     await locked.save();
 
+    await Promise.all([
+      Email.findByIdAndUpdate(email._id, {
+        $set: {
+          replySent: true,
+          replySentAt: locked.sentAt,
+          lastSentMessageId: sentMessageId,
+        },
+      }),
+      ReplyDraft.updateMany(
+        {
+          emailId: email._id,
+          _id: { $ne: locked._id },
+          status: { $in: ['pending_approval', 'draft', 'approved'] },
+        },
+        {
+          $set: {
+            status: 'discarded',
+            sendError: 'Superseded by sent reply',
+          },
+        }
+      ),
+      AgentAction.updateMany(
+        {
+          emailId: email._id,
+          actionType: { $in: ['create_reply_draft', 'reply_required'] },
+          executionStatus: { $ne: 'executed' },
+        },
+        {
+          $set: {
+            approvalStatus: 'approved',
+            executionStatus: 'executed',
+            executedAt: locked.sentAt,
+            result: {
+              draftId: String(locked._id),
+              sentMessageId,
+              sentTo: resolved.toHeader,
+            },
+          },
+        }
+      ),
+    ]);
+
     await recordAutomationLogOnce({
       action: 'reply_sent',
       status: 'success',
@@ -1023,20 +1105,27 @@ export async function sendReplyDraft(
  * Ignores legacy "Email received date" strings, invalid dates, and past dates.
  */
 export async function listFollowups() {
-  const [allSummaries, pendingReplies] = await Promise.all([
+  const [allSummaries, pendingReplyCandidates, sentDraftEmailIds] = await Promise.all([
     EmailSummary.find()
       .sort({ createdAt: -1 })
-      .populate('emailId', 'subject from receivedAt category priority requiresReply')
+      .populate('emailId', 'subject from receivedAt category priority requiresReply replySent')
       .lean(),
     Email.find({
       requiresReply: true,
+      replySent: { $ne: true },
       classificationReason: { $nin: ['', 'Pending AI classification'] },
     })
       .sort({ receivedAt: -1 })
       .limit(30)
       .select('subject from receivedAt category priority classificationReason')
       .lean(),
+    ReplyDraft.distinct('emailId', { status: 'sent' }),
   ]);
+
+  const sentEmailIdSet = new Set(sentDraftEmailIds.map((id) => String(id)));
+  const pendingReplies = pendingReplyCandidates.filter(
+    (email) => !sentEmailIdSet.has(String(email._id))
+  );
 
   // Keep only the latest EmailSummary per emailId
   const latestByEmail = new Map();
@@ -1093,18 +1182,28 @@ export async function listActionCenterItems() {
     .lean();
 
   const emailIds = emails.map((e) => e._id);
-  const [summaries, decisions, actions, pendingDrafts] = await Promise.all([
+  const [summaries, decisions, actions, relevantDrafts] = await Promise.all([
     EmailSummary.find({ emailId: { $in: emailIds } }).sort({ createdAt: -1 }).lean(),
     EmailDecision.find({ emailId: { $in: emailIds } }).lean(),
     AgentAction.find({ emailId: { $in: emailIds } }).sort({ createdAt: -1 }).lean(),
-    ReplyDraft.find({ emailId: { $in: emailIds }, status: 'draft' })
-      .select('emailId _id subject')
+    ReplyDraft.find({
+      emailId: { $in: emailIds },
+      status: { $in: ['pending_approval', 'draft', 'approved', 'sent'] },
+    })
+      .sort({ createdAt: -1 })
+      .select('emailId _id subject status sentAt sentMessageId')
       .lean(),
   ]);
 
   const pendingDraftByEmail = new Map();
-  for (const d of pendingDrafts) {
-    pendingDraftByEmail.set(String(d.emailId), d);
+  const sentDraftByEmail = new Map();
+  for (const d of relevantDrafts) {
+    const k = String(d.emailId);
+    if (d.status === 'sent') {
+      if (!sentDraftByEmail.has(k)) sentDraftByEmail.set(k, d);
+    } else if (!pendingDraftByEmail.has(k)) {
+      pendingDraftByEmail.set(k, d);
+    }
   }
 
   const latestSummaryByEmail = new Map();
@@ -1131,6 +1230,16 @@ export async function listActionCenterItems() {
     const latestAction = latestActionByEmail.get(key) || null;
     const recommendation = buildActionRecommendation(email, summary);
     const pendingDraft = pendingDraftByEmail.get(key) || null;
+    const sentDraft = sentDraftByEmail.get(key) || null;
+    const hasSentReply = Boolean(sentDraft) || Boolean(email.replySent);
+    const hasPendingDraft = email.requiresReply === true && !hasSentReply && Boolean(pendingDraft);
+    const replyStatus = hasSentReply
+      ? 'sent'
+      : pendingDraft
+        ? pendingDraft.status === 'approved'
+          ? 'approved'
+          : 'pending_approval'
+        : 'none';
 
     return {
       ...email,
@@ -1144,8 +1253,12 @@ export async function listActionCenterItems() {
       decisionStatus: decision?.status || null,
       decisionId: decision?._id || null,
       latestAction,
-      hasPendingDraft: Boolean(pendingDraft),
-      pendingDraftId: pendingDraft?._id || null,
+      hasPendingDraft,
+      pendingDraftId: hasPendingDraft ? pendingDraft?._id || null : null,
+      hasSentReply,
+      replyStatus,
+      sentAt: sentDraft?.sentAt || email.replySentAt || null,
+      sentMessageId: sentDraft?.sentMessageId || email.lastSentMessageId || '',
       summary: summary?.summary || null,
       requiredActions: summary?.requiredActions || [],
       followups: summary?.followups || [],

@@ -8,6 +8,21 @@ const replyDraftSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    connectedAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ConnectedAccount',
+      default: null,
+    },
+    connectedAccountEmail: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    recipient: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     subject: {
       type: String,
       required: true,
@@ -24,8 +39,8 @@ const replyDraftSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'approved', 'sent', 'discarded'],
-      default: 'draft',
+      enum: ['pending_approval', 'draft', 'approved', 'sent', 'discarded'],
+      default: 'pending_approval',
       index: true,
     },
     model: {

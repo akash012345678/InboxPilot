@@ -16,6 +16,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedEmailId, setSelectedEmailId] = useState(null);
+  const [approvalTarget, setApprovalTarget] = useState(null);
 
   const [healthStatus, setHealthStatus] = useState('checking');
   const [healthData, setHealthData] = useState(null);
@@ -107,6 +108,13 @@ export default function App() {
     setActiveSection('my-inbox');
   }
 
+  function handleNavigateSection(section, target = null) {
+    if (section === 'approvals') {
+      setApprovalTarget(target);
+    }
+    setActiveSection(section);
+  }
+
   const activeNav = NAV_ITEMS.find((item) => item.id === activeSection) || NAV_ITEMS[0];
   const badges = {
     'action-center': overviewData?.metrics?.attentionRequiredCount || 0,
@@ -138,9 +146,11 @@ export default function App() {
           <div className="mx-auto max-w-7xl">
             <DashboardView
               activeSection={activeSection}
-              onSelectSection={setActiveSection}
+              onSelectSection={handleNavigateSection}
               onOpenEmail={handleOpenEmail}
               selectedEmailId={selectedEmailId}
+              approvalTarget={approvalTarget}
+              onClearApprovalTarget={() => setApprovalTarget(null)}
               healthData={healthData}
               healthStatus={healthStatus}
               healthError={healthError}

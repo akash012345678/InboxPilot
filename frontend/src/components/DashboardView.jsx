@@ -14,6 +14,8 @@ export default function DashboardView({
   onSelectSection,
   onOpenEmail,
   selectedEmailId,
+  approvalTarget,
+  onClearApprovalTarget,
   healthData,
   healthStatus,
   healthError,
@@ -80,6 +82,8 @@ export default function DashboardView({
         isConnected={isConnected}
         authStatus={authStatus}
         onRefreshStatus={onRefreshStatus}
+        approvalTarget={approvalTarget}
+        onClearApprovalTarget={onClearApprovalTarget}
       />
     );
   }

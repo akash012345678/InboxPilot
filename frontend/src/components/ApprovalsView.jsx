@@ -23,10 +23,17 @@ import {
  * Human-in-the-loop Approvals interface for reviewing, editing, approving, rejecting,
  * and explicitly sending AI reply drafts via Gmail.
  */
-export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus }) {
+export default function ApprovalsView({
+  isConnected,
+  authStatus,
+  onRefreshStatus,
+  approvalTarget = null,
+  onClearApprovalTarget,
+}) {
   const [drafts, setDrafts] = useState([]);
   const [actions, setActions] = useState([]);
-  const [filter, setFilter] = useState('draft');
+  const [filter, setFilter] = useState('pending');
+  const [focusedDraftId, setFocusedDraftId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
@@ -64,6 +71,33 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
   useEffect(() => {
     loadDrafts();
   }, [isConnected]);
+
+  useEffect(() => {
+    if (!approvalTarget || drafts.length === 0) return;
+    const match =
+      drafts.find((d) => approvalTarget.draftId && String(d._id) === String(approvalTarget.draftId)) ||
+      drafts.find(
+        (d) =>
+          approvalTarget.emailId &&
+          String(d.emailId?._id || d.emailId) === String(approvalTarget.emailId) &&
+          d.status !== 'discarded'
+      ) ||
+      drafts.find(
+        (d) =>
+          approvalTarget.emailId &&
+          String(d.emailId?._id || d.emailId) === String(approvalTarget.emailId)
+      );
+
+    if (match) {
+      if (match.status === 'pending_approval' || match.status === 'draft') {
+        setFilter('pending');
+      } else {
+        setFilter(match.status);
+      }
+      setFocusedDraftId(match._id);
+    }
+    onClearApprovalTarget?.();
+  }, [approvalTarget, drafts]);
 
   function startEdit(item) {
     setEditingId(item._id);
@@ -121,7 +155,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
       setSuccessNotice(
         `Sent Successfully to ${res.draft?.sentTo || item.resolvedRecipient?.toHeader || item.emailId?.from || 'recipient'} (Gmail ID: ${res.draft?.sentMessageId || 'confirmed'}).`
       );
-      await onRefreshStatus?.();
+      await Promise.all([loadDrafts(), onRefreshStatus?.()]);
     } catch (err) {
       setConfirmTarget(null);
       setError(err instanceof Error ? err.message : 'Failed to send reply via Gmail');
@@ -146,7 +180,13 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
     }
   }
 
-  const filtered = drafts.filter((d) => (filter === 'all' ? true : d.status === filter));
+  const filtered = drafts.filter((d) => {
+    if (filter === 'all') return true;
+    if (filter === 'pending') {
+      return d.status === 'pending_approval' || d.status === 'draft';
+    }
+    return d.status === filter;
+  });
 
   if (!isConnected) {
     return (
@@ -171,7 +211,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#333333]/15 bg-[#F5ECDD] p-1 text-xs">
           {[
-            { id: 'draft', label: 'Pending' },
+            { id: 'pending', label: 'Pending' },
             { id: 'approved', label: 'Approved' },
             { id: 'sent', label: 'Sent' },
             { id: 'discarded', label: 'Rejected' },
@@ -235,7 +275,11 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
             return (
               <div
                 key={item._id}
-                className="rounded-xl border border-[#333333]/15 bg-[#F5ECDD] p-5"
+                className={`rounded-xl border bg-[#F5ECDD] p-5 ${
+                  focusedDraftId === item._id
+                    ? 'border-[#C65D2E] border-l-4 border-l-[#C65D2E]'
+                    : 'border-[#333333]/15'
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#333333]/12 pb-3">
                   <div>
@@ -344,7 +388,7 @@ export default function ApprovalsView({ isConnected, authStatus, onRefreshStatus
                           <Edit3 className="h-3.5 w-3.5" />
                           Edit
                         </button>
-                        {item.status === 'draft' && (
+                        {(item.status === 'draft' || item.status === 'pending_approval') && (
                           <button
                             type="button"
                             onClick={() =>
